@@ -3,6 +3,7 @@
 @inherits OrgComponentBase
 @using System.ComponentModel.DataAnnotations
 @inject OrganizationSettings Settings
+@inject IExtractorFactory Extractors
 
 <PageTitle>Seaded – Arved</PageTitle>
 
@@ -11,34 +12,80 @@
 @if (company is not null)
 {
     <section class="sheet">
-        <h2>Claude'i API võti</h2>
-        <p class="muted">
-            Arveid loeb Anthropicu Claude. Võti tuleb luua ise: <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>
-            → API Keys → Create Key. Pane seal ka kulupiirang (Limits), nt 5 $ kuus – ühe arve lugemine maksab alla 0,1 sendi.
-        </p>
-        <p>
-            Praegu:
-            @if (keyHint is not null)
+        <h2>Kes arveid loeb</h2>
+        <p class="lede">Arveid loeb keelemudel. Kõigi mudelitega töötavad samad reeglid ja kontrollid. Erinevus on täpsuses, hinnas ja selles, kuhu arve saadetakse.</p>
+
+        <div class="providers" role="radiogroup" aria-label="Mudel">
+            @foreach (var p in Enum.GetValues<AiProvider>())
             {
-                <strong class="good-text">salvestatud (@keyHint)</strong>
+                <label class="provider @(provider == p ? "on" : "")">
+                    <input type="radio" name="provider" checked="@(provider == p)" @onchange="() => SelectProvider(p)" />
+                    <strong>@ProviderName(p)</strong>
+                    <span>@ProviderNote(p)</span>
+                </label>
+            }
+        </div>
+
+        @if (provider == AiProvider.Custom)
+        {
+            <label>Serveri aadress (OpenAI-ühilduv API)
+                <input @bind="baseUrl" placeholder="https://llm.asutus.ee/v1 või http://localhost:11434/v1" />
+            </label>
+        }
+        <label>Mudel @(provider == AiProvider.Claude ? "(valikuline)" : "")
+            <input @bind="model" placeholder="@ModelPlaceholder" />
+        </label>
+        <div class="actions">
+            <button type="button" class="btn primary" @onclick="SaveProviderAsync">Salvesta valik</button>
+        </div>
+        @if (providerMessage is not null)
+        {
+            <p class="notice @(providerError ? "bad" : "good")">@providerMessage</p>
+        }
+
+        <h3>@(provider == AiProvider.Claude ? "Claude'i API võti" : provider == AiProvider.OpenAi ? "OpenAI API võti" : "Serveri API võti (kui on vaja)")</h3>
+        @if (provider == AiProvider.Claude)
+        {
+            <p class="muted small">Loo võti lehel <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> (API Keys) ja määra seal ka kulupiirang. Ühe arve lugemine Haikuga maksab alla 0,1 sendi.</p>
+        }
+        else if (provider == AiProvider.OpenAi)
+        {
+            <p class="muted small">Loo võti lehel <a href="https://platform.openai.com" target="_blank" rel="noopener">platform.openai.com</a> (API keys) ja määra seal ka kulupiirang.</p>
+        }
+        else
+        {
+            <p class="muted small">Arve tekst võetakse PDF-ist välja sinu arvutis ja saadetakse ainult sellele serverile. Skännitud PDF-e (pildina arveid) need mudelid tavaliselt ei loe.</p>
+        }
+        <p>Praegu:
+            @if (CurrentKeyHint is not null)
+            {
+                <strong class="good-text">salvestatud (@CurrentKeyHint)</strong>
             }
             else
             {
-                <strong class="bad-text">puudub</strong>
+                <strong class="@(provider == AiProvider.Custom ? "muted" : "bad-text")">puudub</strong>
             }
         </p>
         <form @onsubmit="SaveKeyAsync" class="inline-form">
-            <input type="password" @bind="newKey" @bind:event="oninput" placeholder="sk-ant-…" autocomplete="off" />
+            <input type="password" @bind="newKey" @bind:event="oninput" placeholder="@(provider == AiProvider.Claude ? "sk-ant-…" : "võti")" autocomplete="off" />
             <button type="submit" class="btn primary" disabled="@string.IsNullOrWhiteSpace(newKey)">Salvesta võti</button>
-            @if (keyHint is not null)
+            @if (CurrentKeyHint is not null)
             {
                 <button type="button" class="btn quiet" @onclick="RemoveKeyAsync">Eemalda</button>
             }
         </form>
-        <p class="muted">Võti salvestatakse sinu arvutisse krüpteeritult ja seda ei näidata enam kunagi tervikuna.</p>
+        <p class="muted small">Võti salvestatakse sinu arvutisse krüpteeritult ja seda ei näidata enam kunagi tervikuna.</p>
         @if (keyMessage is not null)
         {
             <p class="notice good">@keyMessage</p>
+        }
+
+        <h3>Proovi</h3>
+        <p class="muted small">Loeb väljamõeldud näidisarve valitud mudeliga, nii et näed tulemust ja kulu enne päris arvete lugemist.</p>
+        <button type="button" class="btn" @onclick="TestAsync" disabled="@testing">@(testing ? "Loen…" : "Proovi näidisarvega")</button>
+        @if (testResult is not null)
+        {
+            <p class="notice @(testOk ? "good" : "bad")">@testResult</p>
         }
     </section>
 
@@ -65,20 +112,57 @@
 
 @code {
     private CompanyModel? company;
-    private string? keyHint;
-    private string? newKey;
-    private string? keyMessage;
-    private string? companyMessage;
+    private Organization? org;
+    private AiProvider provider;
+    private string? model, baseUrl, newKey;
+    private string? keyMessage, companyMessage, providerMessage, testResult;
+    private bool providerError, testing, testOk;
+
+    private string? CurrentKeyHint => provider == AiProvider.Claude ? org?.AnthropicApiKeyHint : org?.OpenAiApiKeyHint;
+    private string ModelPlaceholder => provider switch
+    {
+        AiProvider.Claude => "claude-haiku-5-5",
+        AiProvider.OpenAi => "mudeli nimi OpenAI hinnakirjast",
+        _ => "nt qwen3, llama3.3",
+    };
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
-        var org = await Settings.GetAsync(await OrganizationIdAsync());
+        org = await Settings.GetAsync(await OrganizationIdAsync());
         if (org is null)
             return;
         company = new CompanyModel { Name = org.Name, RegCode = org.RegCode, VatNumber = org.VatNumber };
-        keyHint = org.AnthropicApiKeyHint;
+        provider = org.AiProvider;
+        model = org.AiModel;
+        baseUrl = org.AiBaseUrl;
+    }
+
+    private void SelectProvider(AiProvider p)
+    {
+        if (p == provider)
+            return;
+        provider = p;
+        model = p == org?.AiProvider ? org.AiModel : null;
+        providerMessage = null;
+        testResult = null;
+    }
+
+    private async Task SaveProviderAsync()
+    {
+        try
+        {
+            await Settings.SetProviderAsync(await OrganizationIdAsync(), provider, model, baseUrl);
+            providerError = false;
+            providerMessage = $"Salvestatud: arveid loeb {ProviderName(provider)}{(string.IsNullOrWhiteSpace(model) ? "" : $" ({model.Trim()})")}.";
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            providerError = true;
+            providerMessage = ex.Message;
+        }
     }
 
     private async Task SaveKeyAsync()
@@ -86,12 +170,16 @@
         var key = newKey?.Trim();
         if (string.IsNullOrEmpty(key))
             return;
-        if (!key.StartsWith("sk-ant-", StringComparison.Ordinal))
+        if (provider == AiProvider.Claude && !key.StartsWith("sk-ant-", StringComparison.Ordinal))
         {
             keyMessage = "See ei näe välja nagu Anthropicu võti (algab „sk-ant-“).";
             return;
         }
-        await Settings.SetApiKeyAsync(await OrganizationIdAsync(), key);
+        var orgId = await OrganizationIdAsync();
+        if (provider == AiProvider.Claude)
+            await Settings.SetApiKeyAsync(orgId, key);
+        else
+            await Settings.SetOpenAiKeyAsync(orgId, key);
         newKey = null;
         keyMessage = "Võti salvestatud. Kui mõni arve jäi vea tõttu lugemata, ava see ja vajuta „Loe uuesti“.";
         await LoadAsync();
@@ -99,9 +187,42 @@
 
     private async Task RemoveKeyAsync()
     {
-        await Settings.SetApiKeyAsync(await OrganizationIdAsync(), null);
+        var orgId = await OrganizationIdAsync();
+        if (provider == AiProvider.Claude)
+            await Settings.SetApiKeyAsync(orgId, null);
+        else
+            await Settings.SetOpenAiKeyAsync(orgId, null);
         keyMessage = "Võti eemaldatud.";
         await LoadAsync();
+    }
+
+    private async Task TestAsync()
+    {
+        testing = true;
+        testResult = null;
+        try
+        {
+            // Kasutab SALVESTATUD valikut – nii proovid täpselt seda, mis päris arvetel käima läheb.
+            var current = await Settings.GetAsync(await OrganizationIdAsync()) ?? throw new InvalidOperationException("Ettevõtet ei leitud.");
+            await using var stream = typeof(SettingsPage).Assembly.GetManifestResourceStream("sample-invoice.pdf")!;
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+
+            var outcome = await Extractors.Create(current).ExtractAsync(
+                new MailAttachment("proov", "", "Proov", DateTimeOffset.UtcNow, "naidisarve.pdf", buffer.ToArray()));
+            var x = outcome.Data;
+            var ok = x.InvoiceNumber == "2026-118" && x.TotalAmount == 1240m;
+            testOk = ok;
+            testResult = $"{outcome.Model}: arve {x.InvoiceNumber ?? "?"}, {x.SupplierName ?? "?"}, kokku {x.TotalAmount?.ToString("N2") ?? "?"} {x.Currency}. " +
+                         $"{outcome.Duration.TotalSeconds:0.0} s, {outcome.Usage.TotalInputTokens + outcome.Usage.OutputTokens} tokenit. " +
+                         (ok ? "Kõik õige." : "Midagi luges valesti. Õige oleks: arve 2026-118, kokku 1240,00 EUR.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            testOk = false;
+            testResult = $"Ei õnnestunud: {ex.Message}";
+        }
+        testing = false;
     }
 
     private async Task SaveCompanyAsync()
@@ -109,6 +230,20 @@
         await Settings.UpdateCompanyAsync(await OrganizationIdAsync(), company!.Name, company.RegCode, company.VatNumber);
         companyMessage = "Salvestatud.";
     }
+
+    private static string ProviderName(AiProvider p) => p switch
+    {
+        AiProvider.Claude => "Claude",
+        AiProvider.OpenAi => "OpenAI",
+        _ => "Oma server",
+    };
+
+    private static string ProviderNote(AiProvider p) => p switch
+    {
+        AiProvider.Claude => "Vaikimisi valik. Loeb ka skännitud arveid. Arve saadetakse Anthropicule.",
+        AiProvider.OpenAi => "Loeb ka skännitud arveid. Arve saadetakse OpenAI-le.",
+        _ => "Sinu, asutuse või partneri server (Azure, vLLM, Ollama…). Arve ei lahku sellest serverist.",
+    };
 
     private sealed class CompanyModel
     {

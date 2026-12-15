@@ -14,6 +14,8 @@
     <PackageReference Include="Google.Apis.Gmail.v1" Version="1.*" />
     <!-- E-kirja (MIME) koostamine koos manustega -->
     <PackageReference Include="MimeKit" Version="4.*" />
+    <!-- PDF → tekst kohalikult (mudelitele, mis PDF-e ise ei loe) -->
+    <PackageReference Include="PdfPig" Version="0.1.*" />
   </ItemGroup>
 
   <ItemGroup>

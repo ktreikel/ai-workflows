@@ -256,3 +256,12 @@ ul.chips li button { border: 0; background: none; font: inherit; font-size: 1.1r
   .ledger { display: block; overflow-x: auto; }
   .desk { padding-top: 1.5rem; }
 }
+
+/* ── Mudeli valik ────────────────────────────────────────────────────────── */
+.providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; margin: 1rem 0; }
+.provider { position: relative; display: grid; gap: .3rem; margin: 0; padding: .9rem 1rem; border: 1.5px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); cursor: pointer; color: var(--ink); font-weight: 450; }
+.provider input { position: absolute; opacity: 0; }
+.provider strong { font-size: 1.05rem; font-stretch: 88%; }
+.provider span { font-size: .86rem; color: var(--ink-soft); }
+.provider.on { border-color: var(--binding); box-shadow: inset 0 0 0 1.5px var(--binding); background: #f1f7f3; }
+.provider:focus-within { outline: 3px solid var(--carbon); outline-offset: 2px; }

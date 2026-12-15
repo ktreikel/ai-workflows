@@ -42,6 +42,57 @@ public sealed class OrganizationSettings(IDbContextFactory<AppDbContext> dbFacto
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Mudelipakkuja, mudel ja (oma serveri puhul) aadress.</summary>
+    public async Task SetProviderAsync(Guid organizationId, AiProvider provider, string? model, string? baseUrl, CancellationToken ct = default)
+    {
+        if (provider == AiProvider.Custom)
+        {
+            if (!Uri.TryCreate(baseUrl?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                throw new InvalidOperationException("Serveri aadress peab olema kujul https://server.ee/v1");
+            if (uri.Scheme == "http" && !uri.IsLoopback)
+                throw new InvalidOperationException("Võrgus asuva serveriga suhtle ainult üle https – arved on konfidentsiaalsed.");
+        }
+        if (provider != AiProvider.Claude && string.IsNullOrWhiteSpace(model))
+            throw new InvalidOperationException("Sisesta mudeli nimi.");
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var org = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
+        org.AiProvider = provider;
+        org.AiModel = string.IsNullOrWhiteSpace(model) ? null : model.Trim();
+        org.AiBaseUrl = provider == AiProvider.Custom ? baseUrl!.Trim().TrimEnd('/') : null;
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>OpenAI või oma serveri võti (tühi = kustuta).</summary>
+    public async Task SetOpenAiKeyAsync(Guid organizationId, string? apiKey, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var org = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
+        var key = apiKey?.Trim();
+        org.OpenAiApiKeyProtected = string.IsNullOrEmpty(key) ? null : _protector.Protect(key);
+        org.OpenAiApiKeyHint = string.IsNullOrEmpty(key) ? null : "…" + key[^Math.Min(4, key.Length)..];
+        await db.SaveChangesAsync(ct);
+    }
+
+    public string? GetOpenAiKey(Organization org)
+    {
+        if (org.OpenAiApiKeyProtected is { } protectedKey)
+        {
+            try { return _protector.Unprotect(protectedKey); }
+            catch (System.Security.Cryptography.CryptographicException) { return null; }
+        }
+        return org.AiProvider == AiProvider.OpenAi && Environment.GetEnvironmentVariable("OPENAI_API_KEY") is { Length: > 0 } env ? env : null;
+    }
+
+    /// <summary>Kas valitud pakkuja on kasutusvalmis (võti/aadress olemas)?</summary>
+    public bool IsReady(Organization org) => org.AiProvider switch
+    {
+        AiProvider.Claude => GetApiKey(org) is not null,
+        AiProvider.OpenAi => GetOpenAiKey(org) is not null && org.AiModel is not null,
+        AiProvider.Custom => org.AiBaseUrl is not null && org.AiModel is not null,
+        _ => false,
+    };
+
     /// <summary>Ettevõtte võti; kui seadetes pole, siis keskkonnamuutuja ANTHROPIC_API_KEY (arendajatele).</summary>
     public string? GetApiKey(Organization org)
     {
@@ -54,18 +105,33 @@ public sealed class OrganizationSettings(IDbContextFactory<AppDbContext> dbFacto
     }
 }
 
-/// <summary>Annab iga ettevõtte jaoks Claude'i lugeja tema enda API võtmega.</summary>
+/// <summary>Annab iga ettevõtte jaoks arvete lugeja tema valitud mudeli ja võtmega.</summary>
 public interface IExtractorFactory
 {
     IInvoiceExtractor Create(Organization organization);
 }
 
-public sealed class ClaudeExtractorFactory(OrganizationSettings settings) : IExtractorFactory
+public sealed class ExtractorFactory(OrganizationSettings settings, IHttpClientFactory httpClients) : IExtractorFactory
 {
-    public IInvoiceExtractor Create(Organization organization)
+    public const string HttpClientName = "llm";
+
+    public IInvoiceExtractor Create(Organization organization) => organization.AiProvider switch
     {
-        var key = settings.GetApiKey(organization)
-            ?? throw new InvoiceExtractionException("Claude'i API võti puudub – lisa see lehel Seaded.");
-        return new ClaudeInvoiceExtractor(new AnthropicClient { ApiKey = key }, new ExtractorOptions());
-    }
+        AiProvider.OpenAi => new OpenAiCompatibleExtractor(httpClients.CreateClient(HttpClientName), new OpenAiOptions
+        {
+            Model = organization.AiModel ?? throw new InvoiceExtractionException("OpenAI mudeli nimi puudub – vaata Seaded."),
+            ApiKey = settings.GetOpenAiKey(organization) ?? throw new InvoiceExtractionException("OpenAI API võti puudub – vaata Seaded."),
+            SendPdf = true,
+        }),
+        AiProvider.Custom => new OpenAiCompatibleExtractor(httpClients.CreateClient(HttpClientName), new OpenAiOptions
+        {
+            Model = organization.AiModel ?? throw new InvoiceExtractionException("Mudeli nimi puudub – vaata Seaded."),
+            BaseUrl = organization.AiBaseUrl ?? throw new InvoiceExtractionException("Serveri aadress puudub – vaata Seaded."),
+            ApiKey = settings.GetOpenAiKey(organization),
+            SendPdf = false,   // tekst võetakse välja siin arvutis
+        }),
+        _ => new ClaudeInvoiceExtractor(
+            new AnthropicClient { ApiKey = settings.GetApiKey(organization) ?? throw new InvoiceExtractionException("Claude'i API võti puudub – lisa see lehel Seaded.") },
+            new ExtractorOptions { Model = organization.AiModel ?? new ExtractorOptions().Model }),
+    };
 }

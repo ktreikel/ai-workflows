@@ -65,7 +65,8 @@ builder.Services.AddSingleton<ExtractionQueue>();
 builder.Services.AddSingleton<DocumentService>();
 builder.Services.AddSingleton<DocumentProcessor>();
 builder.Services.AddSingleton<OrganizationSettings>();
-builder.Services.AddSingleton<IExtractorFactory, ClaudeExtractorFactory>();
+builder.Services.AddHttpClient(ExtractorFactory.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(3));
+builder.Services.AddSingleton<IExtractorFactory, ExtractorFactory>();
 builder.Services.AddSingleton<GoogleConnection>();
 builder.Services.AddHostedService<ExtractionWorker>();
 

@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Seadete lehel „Proovi näidisarvega“: väljamõeldud arve, kuhu päris andmeid ei satu -->
+    <EmbeddedResource Include="..\..\evals\invoices\arve-tarnija.pdf" LogicalName="sample-invoice.pdf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="AiWorkflows" />
     <Using Include="InvoiceCollector" />
   </ItemGroup>

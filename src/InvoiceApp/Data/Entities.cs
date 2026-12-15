@@ -26,6 +26,18 @@ public sealed class Organization
     /// <summary>Võtme viimased 4 märki, et seadetes näidata „…AbCd“ ilma võtit lahti krüpteerimata.</summary>
     public string? AnthropicApiKeyHint { get; set; }
 
+    public AiProvider AiProvider { get; set; } = AiProvider.Claude;
+
+    /// <summary>Mudeli nimi. Claude'il valikuline (vaikimisi Haiku), OpenAI-l ja oma serveril kohustuslik.</summary>
+    public string? AiModel { get; set; }
+
+    /// <summary>Oma serveri aadress, nt https://llm.minuasutus.ee/v1 või http://localhost:11434/v1.</summary>
+    public string? AiBaseUrl { get; set; }
+
+    /// <summary>OpenAI või oma serveri API võti krüpteeritult (kohalik server ei pruugi võtit vajada).</summary>
+    public string? OpenAiApiKeyProtected { get; set; }
+    public string? OpenAiApiKeyHint { get; set; }
+
     /// <summary>Google'i OAuth Desktop clienti JSON (kasutaja enda Google Cloudi projektist), krüpteeritult.</summary>
     public string? GoogleClientSecretsProtected { get; set; }
 
@@ -39,6 +51,22 @@ public sealed class Organization
     public string? GmailKeywords { get; set; }
 
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
+}
+
+/// <summary>Kes arveid loeb. Kõigil sama skeem, prompt ja reeglid – vahetub ainult mudel.</summary>
+public enum AiProvider
+{
+    /// <summary>Anthropic Claude (vaikimisi): loeb PDF-i koos piltidega, ka skännid.</summary>
+    Claude,
+
+    /// <summary>OpenAI API: loeb PDF-i koos piltidega.</summary>
+    OpenAi,
+
+    /// <summary>
+    /// Oma või partneri server OpenAI-ühilduva API-ga (Azure OpenAI, vLLM, Ollama, LiteLLM,
+    /// riiklik keelemudel…). PDF-i tekst võetakse välja sinu arvutis; skännitud PDF-e see ei loe.
+    /// </summary>
+    Custom,
 }
 
 /// <summary>Kasutaja. v1: üks kasutaja = üks organisatsioon. Hiljem: liikmesused ja rollid.</summary>

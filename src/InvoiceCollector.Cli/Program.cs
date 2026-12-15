@@ -12,6 +12,10 @@ using InvoiceCollector.Gmail;
 //   dotnet run --project src/InvoiceCollector.Cli -- eval --repeat 3
 //   dotnet run --project src/InvoiceCollector.Cli -- collect --dry-run          (eelmine kuu, mustandit ei tee)
 //   dotnet run --project src/InvoiceCollector.Cli -- collect --month 2026-11    (teeb Gmaili mustandi)
+//
+// Teine mudel (võrdle evaliga!):
+//   eval --provider openai --model <mudel>                       võti: OPENAI_API_KEY
+//   eval --provider custom --base-url http://localhost:11434/v1 --model qwen3   (Ollama, vLLM, …)
 // ─────────────────────────────────────────────────────────────────────────────
 
 var command = args.FirstOrDefault();
@@ -24,24 +28,61 @@ if (command is not ("collect" or "extract" or "eval"))
         Kasutamine:
           arved extract <fail.pdf>
           arved eval [--repeat 3] [--model claude-haiku-5-5]
+          arved eval --provider openai --model <mudel>
+          arved eval --provider custom --base-url http://localhost:11434/v1 --model <mudel>
           arved collect [--month 2026-11] [--dry-run]
         """);
     return 1;
 }
 
-if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")))
+var provider = options.GetValueOrDefault("provider") ?? "claude";
+IInvoiceExtractor extractor;
+ExtractorOptions extractorOptions;
+
+if (provider == "claude")
 {
-    WriteColored(ConsoleColor.Yellow, "ANTHROPIC_API_KEY puudub. Vaata README „Seadistus“.");
+    if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")))
+    {
+        WriteColored(ConsoleColor.Yellow, "ANTHROPIC_API_KEY puudub. Vaata README „Seadistus“.");
+        return 1;
+    }
+    extractorOptions = new ExtractorOptions
+    {
+        Model = options.GetValueOrDefault("model") ?? "claude-haiku-5-5",
+        Effort = options.GetValueOrDefault("effort"),
+        PromptCaching = !options.ContainsKey("no-cache"),
+    };
+    extractor = new ClaudeInvoiceExtractor(new AnthropicClient(), extractorOptions);
+}
+else if (provider is "openai" or "custom")
+{
+    var model = options.GetValueOrDefault("model");
+    if (model is null)
+    {
+        WriteColored(ConsoleColor.Yellow, "Anna mudeli nimi: --model <nimi>");
+        return 1;
+    }
+    var openAi = new OpenAiOptions
+    {
+        Model = model,
+        BaseUrl = options.GetValueOrDefault("base-url") ?? "https://api.openai.com/v1",
+        ApiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY"),
+        SendPdf = provider == "openai" && !options.ContainsKey("text"),   // oma server: tekst kohalikult
+        StrictSchema = !options.ContainsKey("no-strict"),
+    };
+    if (provider == "openai" && string.IsNullOrWhiteSpace(openAi.ApiKey))
+    {
+        WriteColored(ConsoleColor.Yellow, "OPENAI_API_KEY puudub.");
+        return 1;
+    }
+    extractorOptions = new ExtractorOptions { Model = model };   // ainult nime näitamiseks väljundis
+    extractor = new OpenAiCompatibleExtractor(new HttpClient { Timeout = TimeSpan.FromMinutes(3) }, openAi);
+}
+else
+{
+    WriteColored(ConsoleColor.Yellow, "--provider peab olema claude, openai või custom.");
     return 1;
 }
-
-var extractorOptions = new ExtractorOptions
-{
-    Model = options.GetValueOrDefault("model") ?? "claude-haiku-5-5",
-    Effort = options.GetValueOrDefault("effort"),
-    PromptCaching = !options.ContainsKey("no-cache"),
-};
-var extractor = new ClaudeInvoiceExtractor(new AnthropicClient(), extractorOptions);
 
 try
 {

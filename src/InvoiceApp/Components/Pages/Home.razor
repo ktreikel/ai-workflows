@@ -13,7 +13,7 @@
 
 @if (missingKey)
 {
-    <p class="notice warn">Claude'i API võti on lisamata, nii et arveid ei loeta. <a href="seaded">Lisa võti seadetes</a></p>
+    <p class="notice warn">Arvete lugemiseks vali mudel ja lisa selle võti. <a href="seaded">Ava seaded</a></p>
 }
 
 <div class="desk-grid">
@@ -91,7 +91,7 @@
 
         var org = await Settings.GetAsync(orgId);
         companyName = org?.Name;
-        missingKey = org is not null && Settings.GetApiKey(org) is null;
+        missingKey = org is not null && !Settings.IsReady(org);
     }
 
     public void Dispose() => timer?.Dispose();
