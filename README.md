@@ -49,8 +49,15 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
    ja pane seal ka kulupiirang. Ühe arve lugemine maksab alla 0,1 sendi. Võid valida ka OpenAI või oma serveri.
    Nupp **Proovi näidisarvega** näitab kohe, kas valitud mudel töötab.
 5. Lohista PDF-arved aknasse, vaata üle ja kinnita. Kuu vaates on käibemaksu hinnang ja CSV raamatupidajale.
-6. Soovi korral **Too Gmailist**: vali ajavahemik ja märksõnad (nt arve, invoice, `from:elektrum.ee`).
-   Selleks on vaja ühekordselt luua oma Google'i võtmefail. Rakendus juhendab samm-sammult.
+6. Soovi korral **Too postist** (Gmail või Outlook / Microsoft 365): vali ajavahemik ja märksõnad
+   (nt arve, invoice, `from:elektrum.ee`). Ühekordselt on vaja luua oma Google'i võtmefail või Microsofti
+   rakenduse registreering. Rakendus juhendab samm-sammult.
+7. Kuu vaates **Saada raamatupidajale**: rakendus teeb kirja (arved, kokkuvõte, CSV) **mustandina** Gmaili
+   või Outlooki või annab `.eml` faili, mis avaneb Outlookis/Windows Mailis saatmata kirjana. Saadad ise.
+
+**Valuuta:** muus valuutas arve summad teisendatakse eurodeks **Euroopa Keskpanga (EKP)** kursiga arve kuupäeval
+(nädalavahetusel ja pühadel viimane avaldatud kurss). Kursid tulevad EKP avalikust andmeportaalist
+`data-api.ecb.europa.eu` ja jäävad andmebaasi alles. Algne summa ja kurss on näha CSV selgituses.
 
 Kõik andmed (andmebaas, PDF-id) jäävad **sinu arvutisse**: Windowsis `%LOCALAPPDATA%\Arved`, Macis
 `~/Library/Application Support/Arved`. Varunda seda kausta. Arvete PDF-id lähevad lugemiseks ainult Anthropicu API-sse.
@@ -100,6 +107,8 @@ src/InvoiceCollector/        arvete tuum
   InvoiceFilter.cs           ärireeglid: ost või müük, meie või mitte, periood
   VatClassifier.cs           käibemaksu käsitlus (sisend-KM, pöördmaksustamine, müük…)
   Gmail/GmailClient.cs       PDF-manuste otsing ja mustandi loomine
+  Outlook/OutlookClient.cs   sama Microsoft Graphiga (Outlook, Microsoft 365)
+  Currency/EcbExchangeRates.cs  EKP euro kursid
 src/InvoiceCollector.Cli/    käsurida: extract, eval, collect
 src/InvoiceApp/              rakendus (Blazor Server + SQLite), allalaaditav Arved.exe
 evals/                       näidisandmed (kõik väljamõeldud) + oodatud vastused
@@ -110,7 +119,8 @@ tests/                       ühiktestid (ilma API-ta)
 
 - Saladused (API võti, Google'i OAuth fail ja token, `invoice-collector.json`) on ainult sinu arvutis
   ja `.gitignore`'is. Ära commit'i neid.
-- Gmaili õigused on minimaalsed: lugemine ja mustandi loomine. Programm **ei saada** ise midagi.
+- Postkasti õigused on minimaalsed: Gmailis lugemine ja mustandi loomine (`gmail.readonly`, `gmail.compose`),
+  Outlookis `Mail.ReadWrite` (Graphis ei saa mustandit teha ainult lugemisõigusega). Programm **ei saada** ise midagi.
 - Arvete PDF-id lähevad lugemiseks Anthropicu API-sse. Kui kasutad seda klientide andmetega, arvesta andmekaitsega (GDPR).
 - Kõik eval-dokumendid ja ettevõtted on väljamõeldud.
 

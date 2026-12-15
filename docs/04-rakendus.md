@@ -149,3 +149,32 @@ Kirjuta test. Mõtle: miks ei piisa kontrollist ainult brauseris?
 ### 🧩 4.3 Varukoopia nupp
 Lisa seadete lehele nupp „Laadi alla varukoopia“: zip-fail, milles on `arved.db` ja kaust `files`.
 Mõtle järele: miks ei tohiks krüpteerimisvõtmeid (`keys`) samasse faili panna?
+
+## Valuuta, Outlook ja kiri raamatupidajale
+
+**Kurss.** Käibemaksuseaduse järgi teisendatakse välisvaluuta eurodeks Euroopa Keskpanga kursiga, mis kehtib
+KMS § 11 järgi määratud päeval (maksukohustuse tekkimise päev). Rakendus võtab arve kuupäeva ja küsib EKP andmeportaalist:
+
+```
+https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-10-27&endPeriod=2026-11-06&format=csvdata
+```
+
+EKP avaldab kursid tööpäeviti, seepärast vaadatakse 10 päeva tagasi ja võetakse viimane. EKP kurss tähendab
+„1 EUR = X valuutat“, nii et summa eurodes on `summa / kurss`. Kurss salvestatakse dokumendi juurde (`EurRate`,
+`EurRateDate`) ja tabelisse `ExchangeRates`, nii et aruanne ei muutu hiljem ja võrguta saab edasi töötada.
+Mudel ei teisenda midagi: ta loeb valuuta ja summad, teisendab kood (`Mapping.EurData`).
+
+**Outlook.** Microsoft Graph ja *device code* sisselogimine: rakendus näitab koodi, kasutaja sisestab selle lehel
+microsoft.com/devicelogin. Pole vaja tagasisuunamise aadressi ega kliendi saladust, sobib töölauaprogrammile.
+Vaja on oma rakenduse registreeringut Entra ID-s:
+
+1. [entra.microsoft.com](https://entra.microsoft.com) → **App registrations → New registration**.
+2. Nimi nt „Arved“, kontotüübiks **organisatsiooni ja isiklikud Microsofti kontod**.
+3. **Authentication → Allow public client flows → Yes**.
+4. Kopeeri **Application (client) ID** rakenduse lehele *Too postist → Outlook*.
+
+Õigused (`offline_access User.Read Mail.ReadWrite`) küsitakse sisselogimisel. Otsing on KQL `$search`,
+kuupäevad kontrollitakse lisaks Tallinna aja järgi koodis.
+
+**Kiri raamatupidajale.** Sama `DraftComposer`, mis käsureal. Gmailis tehakse mustand (`gmail.compose`; vana ühendus
+tuleb uuesti luua), Outlookis `POST /me/messages` MIME-ga, muidu `.eml` päisega `X-Unsent: 1`. Programm ei saada kunagi ise.
