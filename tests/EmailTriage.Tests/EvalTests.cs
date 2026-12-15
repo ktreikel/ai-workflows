@@ -89,6 +89,26 @@ public class EvalTests
         Assert.Equal(0.60m, cost);
         Assert.Null(Pricing.EstimateUsd("tundmatu-mudel", new TokenUsage(1, 1)));
     }
+
+    [Fact]
+    public void Cache_reads_are_much_cheaper_than_normal_input()
+    {
+        // Sama 1M sisendtokenit: tavahinnaga vs vahemälust
+        var normal = Pricing.EstimateUsd("claude-haiku-5-5", new TokenUsage(1_000_000, 0));
+        var cached = Pricing.EstimateUsd("claude-haiku-5-5", new TokenUsage(0, 0, CacheReadTokens: 1_000_000));
+
+        Assert.Equal(0.10m, normal);
+        Assert.Equal(0.01m, cached);
+    }
+
+    [Fact]
+    public void Usage_sums_cache_tokens()
+    {
+        var total = new TokenUsage(10, 5, 100, 0) + new TokenUsage(10, 5, 0, 100);
+
+        Assert.Equal(new TokenUsage(20, 10, 100, 100), total);
+        Assert.Equal(220, total.TotalInputTokens);
+    }
 }
 
 public class StabilityTests

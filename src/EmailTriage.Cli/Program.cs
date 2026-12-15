@@ -40,6 +40,7 @@ var classifierOptions = new ClassifierOptions
 {
     Model = options.GetValueOrDefault("model") ?? "claude-haiku-5-5",
     Effort = options.GetValueOrDefault("effort"),
+    PromptCaching = !options.ContainsKey("no-cache"),
 };
 var classifier = new ClaudeEmailClassifier(new AnthropicClient(), classifierOptions);
 
@@ -106,6 +107,7 @@ static async Task<int> EvalAsync(IEmailClassifier classifier, ClassifierOptions 
     var cases = EvalDataset.Load(datasetPath);
 
     Console.WriteLine($"Eval: {cases.Count} kirja · mudel {classifierOptions.Model} · effort {classifierOptions.Effort ?? "vaikimisi"}" +
+                      $" · vahemälu {(classifierOptions.PromptCaching ? "sees" : "väljas")}" +
                       (repeat > 1 ? $" · {repeat} jooksu" : ""));
     Console.WriteLine();
 
@@ -225,8 +227,15 @@ static void PrintCost(string model, TokenUsage usage, TimeSpan duration, int per
     var costText = cost is null ? "hind teadmata" : $"≈ ${cost:0.0000}";
     var perText = perEmail > 1 && cost is not null ? $" (≈ ${cost / perEmail:0.00000} kirja kohta)" : "";
     Console.WriteLine(
-        $"Tokenid: {usage.InputTokens:N0} sisend + {usage.OutputTokens:N0} väljund · {costText}{perText} · " +
+        $"Tokenid: {usage.TotalInputTokens:N0} sisend + {usage.OutputTokens:N0} väljund · {costText}{perText} · " +
         $"{(perEmail > 1 ? "keskmiselt " : "")}{duration.TotalSeconds:0.0} s");
+    if (usage.CacheWriteTokens + usage.CacheReadTokens > 0)
+    {
+        var share = (double)usage.CacheReadTokens / usage.TotalInputTokens;
+        Console.WriteLine(
+            $"Vahemälu: {usage.CacheReadTokens:N0} loetud · {usage.CacheWriteTokens:N0} kirjutatud · " +
+            $"{usage.InputTokens:N0} tavahinnaga · {share:P0} sisendist tuli vahemälust");
+    }
 }
 
 static Dictionary<string, string?> ParseOptions(string[] args)
@@ -270,7 +279,7 @@ static void WriteColored(ConsoleColor color, string text)
 static void PrintUsage() => Console.WriteLine("""
     Kasutamine:
       triage classify <kirja-fail>
-      triage eval [--model claude-haiku-5-5] [--effort low|medium|high] [--repeat 3] [--parallel 4] [--min-accuracy 0.9]
+      triage eval [--model claude-haiku-5-5] [--effort low|medium|high] [--repeat 3] [--parallel 4] [--min-accuracy 0.9] [--no-cache]
     """);
 
 partial class Program

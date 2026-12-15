@@ -22,6 +22,13 @@ public sealed record ClassifierOptions
     /// null = mudeli vaikeväärtus.
     /// </summary>
     public string? Effort { get; init; }
+
+    /// <summary>
+    /// Pane süsteemiprompt vahemällu (prompt caching). Prompt on iga kirja puhul sama,
+    /// seega järgmised päringud loevad selle vahemälust ~10% hinnaga.
+    /// Vahemälu kestab 5 minutit viimasest kasutusest.
+    /// </summary>
+    public bool PromptCaching { get; init; } = true;
 }
 
 /// <summary>Liigitab kirja Claude'iga, kasutades struktureeritud väljundit.</summary>
@@ -33,7 +40,17 @@ public sealed class ClaudeEmailClassifier(AnthropicClient client, ClassifierOpti
         {
             Model = options.Model,
             MaxTokens = options.MaxTokens,
-            System = TriagePrompt.SystemPrompt,   // API parameeter „system“ = sinu juhised
+            // API parameeter „system“ = sinu juhised. Listina, et saaks lisada vahemälu märgendi.
+            // cache_control tähendab: „kõik kuni selle plokini (skeem + süsteemiprompt) pane vahemällu“.
+            // Kiri ise tuleb pärast märgendit, nii et see võib iga päringuga erineda.
+            System = new List<TextBlockParam>
+            {
+                new()
+                {
+                    Text = TriagePrompt.SystemPrompt,
+                    CacheControl = options.PromptCaching ? new CacheControlEphemeral() : null,
+                },
+            },
             Messages = [new UserMessageParam { Content = TriagePrompt.FormatEmail(email) }],
             OutputConfig = options.Effort is null ? null : new OutputConfig { Effort = options.Effort },
         };
@@ -61,7 +78,12 @@ public sealed class ClaudeEmailClassifier(AnthropicClient client, ClassifierOpti
             response.Content.Select(block => block.Parsed()).OfType<TriageResult>().FirstOrDefault()
             ?? throw new TriageException($"Vastuses polnud struktureeritud tulemust (stop_reason: {stopReason}).");
 
-        var usage = new TokenUsage(response.Message.Usage.InputTokens, response.Message.Usage.OutputTokens);
+        var u = response.Message.Usage;
+        var usage = new TokenUsage(
+            InputTokens: u.InputTokens,
+            OutputTokens: u.OutputTokens,
+            CacheWriteTokens: u.CacheCreationInputTokens ?? 0,
+            CacheReadTokens: u.CacheReadInputTokens ?? 0);
         return new ClassificationOutcome(result, usage, stopwatch.Elapsed, options.Model);
     }
 }

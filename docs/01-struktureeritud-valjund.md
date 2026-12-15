@@ -127,6 +127,30 @@ Järjepidevus tuleb disainist:
 **Idempotentsus** on eraldi mõiste (2. etapp): sama kirja kahekordne töötlemine ei tohi teha kahte
 CRM-kannet. See lahendatakse koodis: kirja `Message-Id` salvestatakse ja juba töödeldud kirja ei liigitata uuesti.
 
+### Prompt caching
+
+Süsteemiprompt ja skeem on iga kirja puhul samad, ainult kiri muutub. Seepärast on süsteemiprompt
+märgitud `cache_control` märgendiga (`ClaudeEmailClassifier.cs`):
+
+```csharp
+System = new List<TextBlockParam>
+{
+    new() { Text = TriagePrompt.SystemPrompt, CacheControl = new CacheControlEphemeral() },
+},
+```
+
+- **Esimene päring** kirjutab kõik märgendini (skeem + süsteemiprompt) vahemällu. See on ~25% kallim kui tavaline sisend.
+- **Järgmised päringud** 5 minuti jooksul loevad selle vahemälust. Haikuga maksab see 10% tavahinnast ja on ka kiirem.
+- **Kiri tuleb pärast märgendit**, nii et see võib iga kord erineda.
+- Vahemällu läheb ainult siis, kui eesliide on piisavalt pikk (Haiku 5.5 puhul vähemalt 512 tokenit).
+  Meie prompt on sellest pikem.
+- Iga muudatus süsteemipromptis teeb uue vahemälu. Pärast prompti muutmist kirjutab esimene päring uuesti.
+
+`EvalRunner` saadab esimese kirja üksi ja alles seejärel ülejäänud paralleelselt. Vahemälu on kasutatav
+alles siis, kui esimene vastus on alanud. Kui kohe 4 päringut korraga saata, kirjutaksid kõik neli.
+
+Võrdle: `eval` ja `eval --no-cache`. Väljundi rida „Vahemälu: … X% sisendist tuli vahemälust“ näitab efekti.
+
 ---
 
 ## 4. Postkasti reeglid

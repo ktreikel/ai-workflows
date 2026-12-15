@@ -16,7 +16,18 @@ public static class EvalRunner
     {
         using var gate = new SemaphoreSlim(maxParallel);
 
-        var tasks = cases.Select(async evalCase =>
+        // Vahemälu soojendus: esimene kiri üksi. Vahemälu on kasutatav alles siis, kui esimene
+        // vastus on alanud – kui kohe 4 päringut korraga saata, kirjutavad kõik neli vahemällu.
+        var first = cases.Count > 0 ? await RunOne(cases[0]) : null;
+
+        var tasks = cases.Skip(1).Select(RunOne);
+        var rest = await Task.WhenAll(tasks);
+
+        if (first is null)
+            return rest;
+        return [first, .. rest]; // järjekord säilib
+
+        async Task<EvalResult> RunOne(EvalCase evalCase)
         {
             await gate.WaitAsync(cancellationToken);
             try
@@ -36,9 +47,6 @@ public static class EvalRunner
             {
                 gate.Release();
             }
-        });
-
-        var results = await Task.WhenAll(tasks);
-        return results; // Task.WhenAll säilitab sisendi järjekorra
+        }
     }
 }

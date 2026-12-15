@@ -46,6 +46,9 @@ dotnet run --project src/EmailTriage.Cli -- eval --effort low
 
 # kui järjepidevad vastused on? (3 jooksu, näitab kõikuvad kirjad)
 dotnet run --project src/EmailTriage.Cli -- eval --repeat 3
+
+# prompt caching on vaikimisi sees; võrdluseks ilma
+dotnet run --project src/EmailTriage.Cli -- eval --no-cache
 ```
 
 ## Ülesehitus

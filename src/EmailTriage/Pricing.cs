@@ -8,20 +8,24 @@ namespace EmailTriage;
 /// </summary>
 public static class Pricing
 {
-    static readonly Dictionary<string, (decimal Input, decimal Output)> PerMillionTokens = new()
+    // (sisend, väljund, vahemällu kirjutamine 5 min, vahemälust lugemine) USD / miljon tokenit.
+    // Haiku 5.5 kehtib alla 100 000 tokeni pikkuste päringute kohta (meil alati).
+    static readonly Dictionary<string, (decimal Input, decimal Output, decimal CacheWrite, decimal CacheRead)> PerMillionTokens = new()
     {
-        // Haiku 5.5 hinnakiri algab sellest tasemest („From“) – tegelik hind võib olla kõrgem.
-        ["claude-haiku-5-5"] = (0.10m, 0.50m),
-        ["claude-sonnet-5-5"] = (2m, 10m),
-        ["claude-opus-5-5"] = (4m, 20m),
+        ["claude-haiku-5-5"] = (0.10m, 0.50m, 0.125m, 0.01m),
+        ["claude-sonnet-5-5"] = (2m, 10m, 2.50m, 0.10m),
+        ["claude-opus-5-5"] = (4m, 20m, 5m, 0.20m),
     };
 
     /// <summary>Hinnanguline hind USD-des või null, kui mudeli hinda pole tabelis.</summary>
     public static decimal? EstimateUsd(string model, TokenUsage usage)
     {
-        if (!PerMillionTokens.TryGetValue(model, out var price))
+        if (!PerMillionTokens.TryGetValue(model, out var p))
             return null;
 
-        return (usage.InputTokens * price.Input + usage.OutputTokens * price.Output) / 1_000_000m;
+        return (usage.InputTokens * p.Input
+              + usage.OutputTokens * p.Output
+              + usage.CacheWriteTokens * p.CacheWrite
+              + usage.CacheReadTokens * p.CacheRead) / 1_000_000m;
     }
 }
