@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EmailTriage</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Ametlik Anthropicu C# SDK: https://github.com/anthropics/anthropic-sdk-csharp -->
+    <PackageReference Include="Anthropic" Version="13.21.0" />
+  </ItemGroup>
+
+</Project>

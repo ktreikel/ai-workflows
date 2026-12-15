@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+TestResults/
+# eval-jooksude tulemused
+evals/results/
+# saladused – API võtit ei panda kunagi reposse
+.env
+appsettings.*.local.json

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>triage</AssemblyName>
+    <RootNamespace>EmailTriage.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EmailTriage\EmailTriage.csproj" />
+  </ItemGroup>
+
+</Project>
