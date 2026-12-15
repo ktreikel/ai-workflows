@@ -79,7 +79,7 @@ static async Task<int> ClassifyAsync(IEmailClassifier classifier, Dictionary<str
     var r = outcome.Result;
 
     Console.WriteLine();
-    WriteColored(ConsoleColor.Cyan, $"{r.Category}  ·  {r.Priority}  ·  kindlus {r.Confidence:P0}");
+    WriteColored(ConsoleColor.Cyan, $"{W(r.Category)}  ·  {W(r.Priority)}  ·  kindlus {r.Confidence:P0}");
     Console.WriteLine($"Kokkuvõte:   {r.Summary}");
     Console.WriteLine($"Põhjendus:   {r.Reasoning}");
     Console.WriteLine($"Keel:        {r.Language}");
@@ -116,11 +116,11 @@ static async Task<int> EvalAsync(IEmailClassifier classifier, ClassifierOptions 
             if (r.Outcome is null)
                 WriteColored(ConsoleColor.Red, $"  ✗ {r.Case.Id,-28} VIGA: {r.Error}");
             else if (r.CategoryCorrect && r.PriorityCorrect)
-                WriteColored(ConsoleColor.Green, $"  ✓ {r.Case.Id,-28} {r.Outcome.Result.Category} / {r.Outcome.Result.Priority}");
+                WriteColored(ConsoleColor.Green, $"  ✓ {r.Case.Id,-28} {W(r.Outcome.Result.Category)} / {W(r.Outcome.Result.Priority)}");
             else
                 WriteColored(ConsoleColor.Yellow,
-                    $"  ✗ {r.Case.Id,-28} sai {r.Outcome.Result.Category} / {r.Outcome.Result.Priority}, " +
-                    $"oodati {r.Case.ExpectedCategory} / {r.Case.ExpectedPriority}");
+                    $"  ✗ {r.Case.Id,-28} sai {W(r.Outcome.Result.Category)} / {W(r.Outcome.Result.Priority)}, " +
+                    $"oodati {W(r.Case.ExpectedCategory)} / {W(r.Case.ExpectedPriority)}");
         }
     });
 
@@ -155,7 +155,7 @@ static async Task<int> EvalAsync(IEmailClassifier classifier, ClassifierOptions 
     Console.WriteLine();
     Console.WriteLine("Kategooria          oodatud  ennustas  precision  recall");
     foreach (var (category, s) in report.PerCategory.Where(p => p.Value.Expected > 0 || p.Value.Predicted > 0))
-        Console.WriteLine($"{category,-19} {s.Expected,7}  {s.Predicted,8}  {s.Precision,9:P0}  {s.Recall,6:P0}");
+        Console.WriteLine($"{W(category),-19} {s.Expected,7}  {s.Predicted,8}  {s.Precision,9:P0}  {s.Recall,6:P0}");
 
     if (report.Mistakes.Count > 0)
     {
@@ -203,11 +203,11 @@ static void PrintStability(IReadOnlyList<CaseStability> stability)
         WriteColored(ConsoleColor.Yellow, "Ebastabiilsed – prompt ei otsusta neid, mudel arvab (vaata põhjenduste erinevust):");
         foreach (var s in unstable)
         {
-            Console.WriteLine($"  • {s.Case.Id}  (oodati {s.Case.ExpectedCategory} / {s.Case.ExpectedPriority}, õige {s.CorrectRuns}/{s.Runs})");
+            Console.WriteLine($"  • {s.Case.Id}  (oodati {W(s.Case.ExpectedCategory)} / {W(s.Case.ExpectedPriority)}, õige {s.CorrectRuns}/{s.Runs})");
             foreach (var v in s.Variants)
                 Console.WriteLine(v.IsError
                     ? $"      {v.Count}×  VIGA: {v.ExampleReasoning}"
-                    : $"      {v.Count}×  {v.Category} / {v.Priority} – {v.ExampleReasoning}");
+                    : $"      {v.Count}×  {W(v.Category)} / {W(v.Priority)} – {v.ExampleReasoning}");
         }
     }
 
@@ -215,7 +215,7 @@ static void PrintStability(IReadOnlyList<CaseStability> stability)
     {
         WriteColored(ConsoleColor.Yellow, "Järjekindlalt valed – reegel puudub promptist või on vale:");
         foreach (var s in alwaysWrong)
-            Console.WriteLine($"  • {s.Case.Id}: alati {s.Variants[0].Category} / {s.Variants[0].Priority}, oodati {s.Case.ExpectedCategory} / {s.Case.ExpectedPriority}");
+            Console.WriteLine($"  • {s.Case.Id}: alati {W(s.Variants[0].Category)} / {W(s.Variants[0].Priority)}, oodati {W(s.Case.ExpectedCategory)} / {W(s.Case.ExpectedPriority)}");
     }
 }
 
@@ -255,6 +255,9 @@ static string FindRepoRoot()
         dir = dir.Parent;
     return dir?.FullName ?? Directory.GetCurrentDirectory();
 }
+
+/// <summary>Enum samal kujul, nagu mudel seda skeemis näeb: SalesInquiry → sales_inquiry.</summary>
+static string W(Enum? value) => value is null ? "?" : JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
 
 static void WriteColored(ConsoleColor color, string text)
 {
