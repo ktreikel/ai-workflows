@@ -1,6 +1,10 @@
-# Loob uue EF Core migratsiooni (kui Data/Entities.cs muutus) ja annab selle artefaktina alla laadida.
+# Loob uue EF Core migratsiooni (kui Data/Entities.cs muutus) ja lükkab selle harusse migration/<nimi>.
 # Käivita: GitHub → Actions → "EF migratsioon" → Run workflow → nimi (nt LisasinValjaXyz).
+# Siis: vaata haru üle ja merge'i main'i (või: git fetch && git merge origin/migration/<nimi>).
 name: EF migratsioon
+
+permissions:
+  contents: write
 
 on:
   workflow_dispatch:
@@ -23,7 +27,11 @@ jobs:
         run: dotnet restore src/InvoiceApp/InvoiceApp.csproj
       - name: Loo migratsioon
         run: dotnet ef migrations add "${{ inputs.name }}" --project src/InvoiceApp --output-dir Data/Migrations
-      - uses: actions/upload-artifact@v6
-        with:
-          name: migrations
-          path: src/InvoiceApp/Data/Migrations/
+      - name: Lükka harusse
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "migration/${{ inputs.name }}"
+          git add src/InvoiceApp/Data/Migrations
+          git commit -m "EF migratsioon: ${{ inputs.name }}"
+          git push origin "migration/${{ inputs.name }}"
