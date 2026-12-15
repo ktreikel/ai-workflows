@@ -103,6 +103,13 @@ namespace InvoiceApp.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal?>("EurRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("EurRateDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ExtractedJson")
                         .HasColumnType("TEXT");
 
@@ -171,10 +178,32 @@ namespace InvoiceApp.Data.Migrations
                     b.ToTable("Documents");
                 });
 
+            modelBuilder.Entity("InvoiceApp.Data.ExchangeRateEntry", b =>
+                {
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Currency", "Date");
+
+                    b.ToTable("ExchangeRates");
+                });
+
             modelBuilder.Entity("InvoiceApp.Data.Organization", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AccountantEmail")
+                        .HasMaxLength(320)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("AiBaseUrl")
@@ -215,6 +244,18 @@ namespace InvoiceApp.Data.Migrations
 
                     b.Property<string>("GoogleTokenProtected")
                         .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MicrosoftAccountEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MicrosoftClientId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MicrosoftTokenProtected")
+                        .HasMaxLength(8000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
