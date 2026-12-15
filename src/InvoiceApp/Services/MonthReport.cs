@@ -16,7 +16,8 @@ public sealed record MonthReport(
     decimal InputVat,
     int NonEurCount,
     int AttentionCount,
-    int UnconfirmedCount)
+    int UnconfirmedCount,
+    IReadOnlyList<Document> Duplicates)
 {
     /// <summary>Positiivne = tasuda Maksuametile, negatiivne = enammakse.</summary>
     public decimal Payable => OutputVat + ReverseChargeVat - InputVat;
@@ -25,6 +26,13 @@ public sealed record MonthReport(
     {
         var all = documents.ToList();
         var confirmed = all.Where(d => d.Status == DocumentStatus.Confirmed).ToList();
+        // Topelt kinnitatud arve (sama tarnija + number) – kokkuvõttesse läheb esimene, ülejäänud on hoiatuses.
+        var duplicates = confirmed
+            .GroupBy(DocumentProcessor.DuplicateKey)
+            .Where(g => g.Key is not null && g.Count() > 1)
+            .SelectMany(g => g.OrderBy(d => d.UploadedAt).Skip(1))
+            .ToList();
+        confirmed = confirmed.Except(duplicates).ToList();
         var rows = confirmed.Select(d => (Document: d, Vat: d.Vat())).ToList();
         var eur = rows.Where(r => r.Vat.Currency == "EUR").ToList();
 
@@ -37,7 +45,8 @@ public sealed record MonthReport(
             InputVat: eur.Sum(r => r.Vat.InputVat ?? 0),
             NonEurCount: rows.Count - eur.Count,
             AttentionCount: rows.Count(r => r.Vat.NeedsAttention),
-            UnconfirmedCount: all.Count(d => d.Status is DocumentStatus.NeedsReview or DocumentStatus.Processing or DocumentStatus.Failed));
+            UnconfirmedCount: all.Count(d => d.Status is DocumentStatus.NeedsReview or DocumentStatus.Processing or DocumentStatus.Failed),
+            Duplicates: duplicates);
     }
 
     /// <summary>Sama CSV, mis raamatupidaja kirjas (VatCsv) – Exceli jaoks.</summary>

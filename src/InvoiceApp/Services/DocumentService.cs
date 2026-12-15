@@ -123,7 +123,13 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
     }
 
     /// <summary>Inimese parandused. Raamatupidamise kuupäev arvutatakse uuesti (arve kuupäev võis muutuda).</summary>
-    public async Task<Document?> SaveAsync(Guid organizationId, Guid id, InvoiceData data, InvoiceDirection direction, CancellationToken ct = default)
+    /// <param name="accountingMonth">
+    /// Mis kuu käibedeklaratsiooni arve läheb. null = arve kuupäeva kuu (tavaline).
+    /// Muu kuu: nt eelmise kuu arve tuli pärast selle kuu KMD esitamist → sisendkäibemaks arvatakse maha
+    /// arve saamise kuul (KMS § 31 lg 9).
+    /// </param>
+    public async Task<Document?> SaveAsync(Guid organizationId, Guid id, InvoiceData data, InvoiceDirection direction,
+        DateOnly? accountingMonth = null, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var doc = await db.Documents.FirstOrDefaultAsync(d => d.OrganizationId == organizationId && d.Id == id, ct);
@@ -132,7 +138,10 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
 
         doc.Data.CopyFrom(data);
         doc.Direction = direction;
-        doc.AccountingDate = data.InvoiceDate ?? Period.ToTallinnDate(doc.ReceivedAt);
+        var natural = data.InvoiceDate ?? Period.ToTallinnDate(doc.ReceivedAt);
+        doc.AccountingDate = accountingMonth is { } m && (m.Year, m.Month) != (natural.Year, natural.Month)
+            ? new DateOnly(m.Year, m.Month, 1)
+            : natural;
         await db.SaveChangesAsync(ct);
         return doc;
     }
@@ -210,6 +219,11 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
 
             var outcome = await extractor.ExtractAsync(attachment, ct);
             Apply(doc, outcome, org.ToIdentity());
+            if (doc.Status != DocumentStatus.Rejected && await FindDuplicateAsync(db, doc, ct) is { } original)
+            {
+                doc.Status = DocumentStatus.Rejected;
+                doc.StatusReason = $"duplikaat: sama arve on juba olemas ({original.FileName}, {original.AccountingDate:dd.MM.yyyy})";
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -219,6 +233,27 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
 
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>
+    /// Sama arve teine koopia (teine kiri, teine failiversioon → teine räsi): sama tarnija + arve number.
+    /// Räsi järgi püüab kinni ainult täpselt sama faili; see püüab kinni ka „tellimus vastu võetud“ kirja manuse.
+    /// </summary>
+    public static async Task<Document?> FindDuplicateAsync(AppDbContext db, Document doc, CancellationToken ct)
+    {
+        var key = DuplicateKey(doc);
+        if (key is null)
+            return null;
+
+        var candidates = await db.Documents.AsNoTracking()
+            .Where(d => d.OrganizationId == doc.OrganizationId && d.Id != doc.Id
+                        && d.Status != DocumentStatus.Rejected && d.Status != DocumentStatus.Processing && d.Data.InvoiceNumber != null)
+            .ToListAsync(ct);
+        return candidates.Where(d => DuplicateKey(d) == key).OrderBy(d => d.UploadedAt).FirstOrDefault();
+    }
+
+    /// <summary>Tarnija + arve number + liik (ost/müük). Sama loogika mis käsurea Deduplicatoril.</summary>
+    public static string? DuplicateKey(Document doc) =>
+        Deduplicator.Key(doc.Data.ToExtraction()) is { } key ? $"{doc.Direction}|{key}" : null;
 
     /// <summary>Mudeli tulemus + koodi otsus dokumendile. Avalik testide jaoks.</summary>
     public static void Apply(Document doc, ExtractionOutcome outcome, CompanyIdentity company)

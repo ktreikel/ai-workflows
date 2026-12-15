@@ -41,6 +41,17 @@ else
                 {
                     <p class="aside warn-text">@report.UnconfirmedCount arvet on kinnitamata, nii et need ei ole veel summas.</p>
                 }
+                @if (report.Duplicates.Count > 0)
+                {
+                    <p class="aside bad-text">
+                        Topelt kinnitatud, nii et neid summas ei arvestata:
+                        @foreach (var d in report.Duplicates)
+                        {
+                            <a href="@($"dokument/{d.Id}")">@d.Counterparty() @d.Data.InvoiceNumber</a><text> </text>
+                        }
+                        Ava arve ja vajuta „Muuda“, siis „Pole meie arve“.
+                    </p>
+                }
                 @if (report.NonEurCount > 0)
                 {
                     <p class="aside warn-text">@report.NonEurCount arvet on muus valuutas kui euro. Need tuleb enne eurodesse arvestada, seepärast ei ole need summas.</p>

@@ -121,6 +121,49 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task Same_invoice_in_a_different_file_is_marked_duplicate()
+    {
+        // Zone saadab sama arve kaks korda: „tellimus vastu võetud“ ja „arve“ kirjas – failid erinevad (räsi erineb).
+        using var host = new TestHost();
+        var first = await host.UploadAndProcessAsync(Bilderman.Id, "1010375108.pdf", Invoices.Purchase(number: "1010375108"));
+        var second = await host.UploadAndProcessAsync(Bilderman.Id, "1010375108 (1).pdf", Invoices.Purchase(number: "1010 375108"));
+
+        Assert.Equal(DocumentStatus.NeedsReview, first.Status);
+        Assert.Equal(DocumentStatus.Rejected, second.Status);
+        Assert.Contains("duplikaat", second.StatusReason);
+    }
+
+    [Fact]
+    public async Task Same_number_from_another_supplier_is_not_duplicate()
+    {
+        using var host = new TestHost();
+        await host.UploadAndProcessAsync(Bilderman.Id, "a.pdf", Invoices.Purchase(number: "100"));
+        var other = Invoices.Purchase(number: "100");
+        other.SupplierName = "Teine Tarnija OÜ";
+        other.SupplierRegCode = "10000099";
+
+        Assert.Equal(DocumentStatus.NeedsReview, (await host.UploadAndProcessAsync(Bilderman.Id, "b.pdf", other)).Status);
+    }
+
+    [Fact]
+    public async Task Invoice_can_be_moved_to_the_month_it_was_received()
+    {
+        // Oktoobri arve tuli pärast oktoobri KMD esitamist → sisendkäibemaks novembris (KMS § 31 lg 9).
+        using var host = new TestHost();
+        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "telia.pdf", Invoices.Purchase(date: "2026-10-31"));
+        Assert.Equal(new DateOnly(2026, 10, 31), doc.AccountingDate);
+
+        await host.Documents.SaveAsync(Bilderman.Id, doc.Id, doc.Data, InvoiceDirection.Purchase, accountingMonth: new DateOnly(2026, 11, 1));
+
+        Assert.Single(await host.Documents.ListAsync(Bilderman.Id, Period.Month(2026, 11)));
+        Assert.Empty(await host.Documents.ListAsync(Bilderman.Id, Period.Month(2026, 10)));
+
+        // Tagasi arve kuupäeva kuusse
+        await host.Documents.SaveAsync(Bilderman.Id, doc.Id, doc.Data, InvoiceDirection.Purchase, accountingMonth: new DateOnly(2026, 10, 1));
+        Assert.Equal(new DateOnly(2026, 10, 31), (await host.Documents.GetAsync(Bilderman.Id, doc.Id))!.AccountingDate);
+    }
+
+    [Fact]
     public async Task Confirmed_document_cannot_be_deleted()
     {
         using var host = new TestHost();
@@ -150,6 +193,26 @@ public class MonthReportTests
         Assert.Equal(240m, report.InputVat);
         Assert.Equal(120m, report.Payable);
         Assert.Equal(1, report.UnconfirmedCount);
+    }
+
+    [Fact]
+    public async Task Duplicates_confirmed_earlier_are_not_counted_twice()
+    {
+        using var host = new TestHost();
+        var a = await host.UploadAndProcessAsync(Bilderman.Id, "a.pdf", Invoices.Purchase(1240m, number: "77"));
+        await host.Documents.ConfirmAsync(Bilderman.Id, a.Id);
+        // Vana olukord: teine koopia jõudis kinnitatuks enne duplikaadikontrolli
+        var b = await host.UploadAndProcessAsync(Bilderman.Id, "b.pdf", Invoices.Purchase(1240m, number: "78"));
+        var copy = b.Data.Clone();
+        copy.InvoiceNumber = "77";
+        await host.Documents.SaveAsync(Bilderman.Id, b.Id, copy, InvoiceDirection.Purchase);
+        await host.Documents.ConfirmAsync(Bilderman.Id, b.Id);
+
+        var period = Period.Month(2026, 11);
+        var report = MonthReport.Build(period, await host.Documents.ListAsync(Bilderman.Id, period));
+
+        Assert.Equal(240m, report.InputVat);                 // mitte 480
+        Assert.Equal("b.pdf", Assert.Single(report.Duplicates).FileName);
     }
 
     [Fact]

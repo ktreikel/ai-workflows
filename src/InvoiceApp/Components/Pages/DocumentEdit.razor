@@ -59,6 +59,15 @@ else
                         <label>Arve nr <InputText @bind-Value="data.InvoiceNumber" /></label>
                         <label>Kuupäev <InputDate @bind-Value="data.InvoiceDate" /></label>
                     </div>
+                    <label>Käibedeklaratsiooni kuu
+                        <select @bind="monthKey">
+                            @foreach (var (key, text) in MonthChoices)
+                            {
+                                <option value="@key">@text</option>
+                            }
+                        </select>
+                    </label>
+                    <p class="muted small">Tavaliselt on see arve kuupäeva kuu. Kui eelmise kuu arve saabus alles pärast selle kuu käibedeklaratsiooni esitamist, vali saabumise kuu.</p>
 
                     <h3>Müüja</h3>
                     <div class="row">
@@ -140,6 +149,32 @@ else
     private string? message;
     private Timer? timer;
 
+    private string monthKey = "";
+
+    /// <summary>Arve kuupäeva kuu, saabumise kuu ja praegune valik (kui erineb).</summary>
+    private IEnumerable<(string Key, string Text)> MonthChoices
+    {
+        get
+        {
+            var keys = new List<DateOnly>();
+            if (data?.InvoiceDate is { } d) keys.Add(new DateOnly(d.Year, d.Month, 1));
+            if (doc is not null)
+            {
+                var r = Period.ToTallinnDate(doc.ReceivedAt);
+                keys.Add(new DateOnly(r.Year, r.Month, 1));
+                keys.Add(new DateOnly(doc.AccountingDate.Year, doc.AccountingDate.Month, 1));
+            }
+            foreach (var m in keys.Distinct().OrderBy(k => k))
+            {
+                var label = Period.Month(m.Year, m.Month).DisplayName;
+                var notes = new List<string>();
+                if (data?.InvoiceDate is { } inv && (inv.Year, inv.Month) == (m.Year, m.Month)) notes.Add("arve kuupäev");
+                if (doc is not null && Period.ToTallinnDate(doc.ReceivedAt) is var rec && (rec.Year, rec.Month) == (m.Year, m.Month)) notes.Add("saabus");
+                yield return (m.ToString("yyyy-MM"), notes.Count == 0 ? label : $"{label} ({string.Join(", ", notes)})");
+            }
+        }
+    }
+
     private bool locked => doc?.Status is DocumentStatus.Confirmed or DocumentStatus.Rejected;
     private VatLine vat => VatClassifier.Classify(data!.ToExtraction(), direction);
     private bool SumMismatch => data is { NetAmount: { } n, VatAmount: { } v, TotalAmount: { } t } && Math.Abs(n + v - t) > 0.02m;
@@ -163,6 +198,7 @@ else
         notFound = doc is null;
         data = doc?.Data.Clone();
         direction = doc?.Direction ?? InvoiceDirection.Purchase;
+        monthKey = doc?.AccountingDate.ToString("yyyy-MM") ?? "";
     }
 
     private async Task SaveAsync()
@@ -171,12 +207,18 @@ else
         data!.SupplierCountry = string.IsNullOrWhiteSpace(data.SupplierCountry) ? null : data.SupplierCountry.Trim().ToUpperInvariant();
         data.Currency = string.IsNullOrWhiteSpace(data.Currency) ? null : data.Currency.Trim().ToUpperInvariant();
 
-        await Documents.SaveAsync(orgId, Id, data, direction);
+        DateOnly? month = DateOnly.TryParseExact(monthKey + "-01", "yyyy-MM-dd", out var parsed) ? parsed : null;
+        // Kui kasutaja muutis arve kuupäeva, aga kuu valik jäi vana kuupäeva kuuks, järgi uut kuupäeva.
+        if (month is { } mm && data.InvoiceDate is { } newDate && doc!.Data.InvoiceDate is { } oldDate
+            && (mm.Year, mm.Month) == (oldDate.Year, oldDate.Month) && (newDate.Year, newDate.Month) != (oldDate.Year, oldDate.Month))
+            month = null;
+        await Documents.SaveAsync(orgId, Id, data, direction, month);
         if (confirmAfterSave)
         {
             await Documents.ConfirmAsync(orgId, Id);
             // Kinnitatud → tagasi kuu vaatesse järgmise juurde.
-            Navigation.NavigateTo($"kuu/{(data.InvoiceDate ?? doc!.AccountingDate):yyyy-MM}");
+            var saved = await Documents.GetAsync(orgId, Id);
+            Navigation.NavigateTo($"kuu/{(saved?.AccountingDate ?? doc!.AccountingDate):yyyy-MM}");
             return;
         }
         await LoadAsync();
