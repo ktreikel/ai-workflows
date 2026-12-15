@@ -19,6 +19,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: dotnet-ef
         run: dotnet tool install --global dotnet-ef --version "10.*"
+      - name: Restore
+        run: dotnet restore src/InvoiceApp/InvoiceApp.csproj
       - name: Loo migratsioon
         run: dotnet ef migrations add "${{ inputs.name }}" --project src/InvoiceApp --output-dir Data/Migrations
       - uses: actions/upload-artifact@v6
