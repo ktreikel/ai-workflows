@@ -8,6 +8,8 @@ namespace InvoiceCollector;
 // Põhimõte (1. etapi õppetund): MUDEL TUVASTAB FAKTE, KOOD OTSUSTAB.
 // Mudel ei otsusta, kas arve on „meie oma“ või „õige kuu oma“ – ta ainult loeb
 // dokumendist, mis seal kirjas on. Otsuse teeb InvoiceFilter.cs deterministlikult.
+// Sama käibemaksuga: mudel loeb riigi, KM summa ja pöördmaksustamise märke,
+// käsitluse (sisendkäibemaks / pöördmaksustamine / …) otsustab VatClassifier.cs.
 // ─────────────────────────────────────────────────────────────────────────────
 
 public enum DocumentType
@@ -42,6 +44,12 @@ public sealed class InvoiceExtraction
     [SchemaProperty("Müüja registrikood, kui on.")]
     public string? SupplierRegCode { get; set; }
 
+    [SchemaProperty("Müüja asukohariik ISO 3166-1 alpha-2 koodina (EE, IE, US …), kui see on aadressist selge.")]
+    public string? SupplierCountry { get; set; }
+
+    [SchemaProperty("Müüja KMKR/VAT number, kui on (nt EE100000001, IE1234567X).")]
+    public string? SupplierVatNumber { get; set; }
+
     [SchemaProperty("Ostja/maksja/kliendi nimi („Ostja“, „Maksja“, „Klient“, „Bill to“, „Customer“).")]
     public string? BuyerName { get; set; }
 
@@ -69,8 +77,14 @@ public sealed class InvoiceExtraction
     [SchemaProperty("Käibemaksu summa. Kreeditarvel negatiivne.")]
     public decimal? VatAmount { get; set; }
 
+    [SchemaProperty("Käibemaksumäär protsentides (24, 13, 9, 0). Kui arvel on mitu määra, jäta tühjaks ja kirjuta märkusesse.")]
+    public decimal? VatRate { get; set; }
+
     [SchemaProperty("Tasumisele kuuluv kogusumma koos käibemaksuga. Kreeditarvel negatiivne.")]
     public decimal? TotalAmount { get; set; }
+
+    [SchemaProperty("true, kui arvel on märge pöördmaksustamise kohta („Reverse charge“, „pöördmaksustamine“, „VAT to be accounted for by the recipient“, „Article 196“).")]
+    public bool ReverseChargeMentioned { get; set; }
 
     [SchemaProperty("Lühike märkus, kui midagi oli ebaselge (loetamatu, mitu võimalikku summat…). Muidu tühi.")]
     public string? Notes { get; set; }

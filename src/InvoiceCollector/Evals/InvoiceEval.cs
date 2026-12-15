@@ -15,6 +15,8 @@ public sealed record InvoiceEvalCase
     public decimal? TotalAmount { get; init; }
     public string? Currency { get; init; }
     public string? BuyerRegCode { get; init; }
+    public string? SupplierCountry { get; init; }
+    public VatTreatment? VatTreatment { get; init; }
 }
 
 public sealed record FieldCheck(string Field, string? Expected, string? Actual)
@@ -64,6 +66,9 @@ public static class InvoiceEval
             if (c.TotalAmount is not null) checks.Add(new("totalAmount", Amount(c.TotalAmount), Amount(d.TotalAmount)));
             if (c.Currency is not null) checks.Add(new("currency", c.Currency, d.Currency));
             if (c.BuyerRegCode is not null) checks.Add(new("buyerRegCode", Digits(c.BuyerRegCode), Digits(d.BuyerRegCode)));
+            if (c.SupplierCountry is not null) checks.Add(new("supplierCountry", c.SupplierCountry, VatClassifier.Country(d)));
+            // Mudel ei vasta sellele otse – see kontrollib mudeli fakte + koodi reegleid koos.
+            if (c.VatTreatment is { } vt) checks.Add(new("vatTreatment", Wire(vt), Wire(VatClassifier.Classify(d).Treatment)));
         }
 
         return new InvoiceEvalResult(c, outcome, decision, error, checks);

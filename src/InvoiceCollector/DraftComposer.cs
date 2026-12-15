@@ -29,15 +29,25 @@ public static class DraftComposer
             .ThenBy(d => d.Extraction!.Data.SupplierName)
             .ToList();
 
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = rows.Select(d => UniqueFileName(d, usedNames)).ToList();
+        var vat = rows.Select(d => VatClassifier.Classify(d.Extraction!.Data)).ToList();
+        var vatSummary = VatClassifier.Summarize(rows.Select((d, i) => (d.Extraction!.Data, vat[i])));
+
         var builder = new BodyBuilder
         {
-            TextBody = TextBody(rows, period, company),
-            HtmlBody = HtmlBody(rows, period, company),
+            TextBody = TextBody(rows, vatSummary, period, company),
+            HtmlBody = HtmlBody(rows, vatSummary, period, company),
         };
 
-        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var doc in rows)
-            builder.Attachments.Add(UniqueFileName(doc, usedNames), doc.Source.Data, ContentType.Parse("application/pdf"));
+        for (var i = 0; i < rows.Count; i++)
+            builder.Attachments.Add(files[i], rows[i].Source.Data, ContentType.Parse("application/pdf"));
+
+        if (rows.Count > 0)
+        {
+            var csv = VatCsv.Build(rows.Select((d, i) => (d.Extraction!.Data, vat[i], files[i])));
+            builder.Attachments.Add(CsvFileName(period), csv, ContentType.Parse("text/csv; charset=utf-8"));
+        }
 
         message.Body = builder.ToMessageBody();
         return message;
@@ -54,7 +64,11 @@ public static class DraftComposer
             .OrderBy(t => t.Key)
             .ToList();
 
-    static string TextBody(IReadOnlyList<ProcessedDocument> rows, Period period, CompanyIdentity company)
+    public static string CsvFileName(Period period) => $"kaibemaks-{period.Key}.csv";
+
+    const string VatDisclaimer = "Käibemaksu jaotus on automaatselt koostatud soovitus – palun kontrolli enne KMD esitamist. Iga arve rida koos selgitusega on CSV-manuses.";
+
+    static string TextBody(IReadOnlyList<ProcessedDocument> rows, IReadOnlyList<VatClassifier.SummaryRow> vat, Period period, CompanyIdentity company)
     {
         var sb = new StringBuilder();
         sb.AppendLine("Tere!");
@@ -69,12 +83,22 @@ public static class DraftComposer
         sb.AppendLine();
         foreach (var t in Totals(rows))
             sb.AppendLine($"Kokku {t.Currency}: {Money(t.Net)} + KM {Money(t.Vat)} = {Money(t.Total)}");
+        if (vat.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Käibemaks:");
+            foreach (var v in vat)
+                sb.AppendLine($"- {VatClassifier.Label(v.Treatment)} ({v.Count} tk): ilma KM-ta {Money(v.Net)} {v.Currency}" +
+                              (v.InputVat != 0 ? $", sisendkäibemaks {Money(v.InputVat)}" : "") +
+                              (v.ReverseChargeVat != 0 ? $", pöördmaksustatav KM {Money(v.ReverseChargeVat)}" : ""));
+            sb.AppendLine(VatDisclaimer);
+        }
         sb.AppendLine();
         sb.AppendLine("Lugupidamisega");
         return sb.ToString();
     }
 
-    static string HtmlBody(IReadOnlyList<ProcessedDocument> rows, Period period, CompanyIdentity company)
+    static string HtmlBody(IReadOnlyList<ProcessedDocument> rows, IReadOnlyList<VatClassifier.SummaryRow> vat, Period period, CompanyIdentity company)
     {
         static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
         const string td = "style=\"padding:4px 10px;border-bottom:1px solid #ddd\"";
@@ -94,6 +118,17 @@ public static class DraftComposer
         foreach (var t in Totals(rows))
             sb.Append($"<tr><td {td} colspan=\"3\"><b>Kokku</b></td><td {tdR}>{Money(t.Net)}</td><td {tdR}>{Money(t.Vat)}</td><td {tdR}><b>{Money(t.Total)}</b></td><td {td}>{E(t.Currency)}</td></tr>");
         sb.Append("</table>");
+        if (vat.Count > 0)
+        {
+            sb.Append("<p><b>Käibemaks</b></p>");
+            sb.Append("<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px\">");
+            sb.Append($"<tr><th {td}>Käsitlus (soovitus)</th><th {tdR}>Arveid</th><th {tdR}>Ilma KM-ta</th><th {tdR}>Sisendkäibemaks</th><th {tdR}>Pöördmaksustatav KM</th><th {td}></th></tr>");
+            foreach (var v in vat)
+                sb.Append($"<tr><td {td}>{E(VatClassifier.Label(v.Treatment))}</td><td {tdR}>{v.Count}</td><td {tdR}>{Money(v.Net)}</td>" +
+                          $"<td {tdR}>{Money(v.InputVat)}</td><td {tdR}>{Money(v.ReverseChargeVat)}</td><td {td}>{E(v.Currency)}</td></tr>");
+            sb.Append("</table>");
+            sb.Append($"<p style=\"color:#666\">{E(VatDisclaimer)}</p>");
+        }
         sb.Append("<p>Lugupidamisega</p>");
         return sb.ToString();
     }

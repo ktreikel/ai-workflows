@@ -22,6 +22,12 @@ public static class InvoicePrompt
         - Ostja on pool, kellele arve on esitatud („Ostja“, „Maksja“, „Klient“, „Bill to“, „Customer“), mitte müüja.
         </rules>
 
+        <vat>
+        - supplierCountry: müüja aadressi riik kahetähelise koodina. Eesti linn või maakond aadressis (Tallinn, Tartu, Harjumaa…) või Eesti ettevõtlusvorm (OÜ, AS, MTÜ) koos registrikoodiga → EE. Kui riik pole selge, jäta tühjaks.
+        - vatAmount: arvel näidatud käibemaksu summa. Kui arvel on käibemaks 0 või „Tax 0.00“, kirjuta 0, mitte null.
+        - reverseChargeMentioned: ainult see, kas märge on arvel kirjas. Ära otsusta ise, kas pöördmaksustamine peaks kehtima.
+        </vat>
+
         <document_types>
         invoice – arve. credit_note – kreeditarve. receipt – kviitung või maksekinnitus.
         payment_reminder – meeldetuletus olemasoleva arve tasumiseks (ei ole uus arve).

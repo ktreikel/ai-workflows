@@ -5,12 +5,13 @@
 | Töövoog | Mida teeb |
 |---|---|
 | **EmailTriage** | liigitab e-kirja (kategooria, prioriteet, andmed) |
-| **InvoiceCollector** | kogub Gmailist eelmise kuu ostuarved ja teeb raamatupidajale mustandi koos arvete ja kokkuvõttega |
+| **InvoiceCollector** | kogub Gmailist eelmise kuu ostuarved ja teeb raamatupidajale mustandi koos arvete, kokkuvõtte ja käibemaksu tehingureaga (CSV) |
 
 | Etapp | Teema | Mida õpid |
 |---|---|---|
 | **1** | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik, kulu, prompt caching |
 | **2** | [Arved Gmailist raamatupidajale](docs/02-arved-gmailist.md) | PDF-id Claude'iga, mudel tuvastab ja kood otsustab, Gmail API (OAuth), duplikaadid, inimene kinnitab |
+| **3** | [Käibemaksu tehinguread](docs/03-kaibemaks.md) | ärireeglid koodis koos selgitusega, CSV Excelile, mudeli ja koodi ühine eval |
 | 3 | Salvestus ja olek | EF Core, töövoo olekud, auditlogi |
 | 4 | Tegevused ja tööriistad | tool use, CRM-kanne, vastuse mustand, inimkinnitus |
 | 5 | Tootmisse | Docker, Kubernetes, logid ja kulud, eval CI-s |
@@ -62,6 +63,8 @@ src/InvoiceCollector/        arvete koguja (2. etapp)
   InvoiceExtraction.cs       skeem: mida mudel PDF-ist loeb                 ← 🧩
   InvoicePrompt.cs           prompt                                         ← 🧩
   InvoiceFilter.cs           ärireeglid koodis: meie? see kuu? kuludokument? ← 🧩
+  VatClassifier.cs           käibemaksu käsitlus: sisend-KM, pöördmaksustamine… ← 🧩
+  VatCsv.cs                  tehinguread CSV-na raamatupidajale
   Gmail/GmailClient.cs       PDF-manuste otsing ja mustandi loomine
 src/InvoiceCollector.Cli/    käsurida: extract, eval, collect
 evals/invoices/              10 näidisdokumenti (PDF) + oodatud väärtused

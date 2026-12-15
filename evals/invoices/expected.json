@@ -6,7 +6,8 @@
     "file": "arve-tarnija.pdf",
     "note": "Tavaline ostuarve meile, registrikoodiga.",
     "documentType": "invoice", "decision": "include",
-    "invoiceNumber": "2026-118", "invoiceDate": "2026-11-05", "totalAmount": 1240.00, "currency": "EUR", "buyerRegCode": "14827364"
+    "invoiceNumber": "2026-118", "invoiceDate": "2026-11-05", "totalAmount": 1240.00, "currency": "EUR", "buyerRegCode": "14827364",
+    "supplierCountry": "EE", "vatTreatment": "domestic_input_vat"
   },
   {
     "file": "arve-eraisik.pdf",
@@ -24,7 +25,8 @@
     "file": "invoice-cloud.pdf",
     "note": "Ingliskeelne SaaS-arve, USD, registrikoodi pole – ostja nime järgi. Kuupäev kujul 'November 3, 2026'.",
     "documentType": "invoice", "decision": "include",
-    "invoiceNumber": "INV-2026-1142", "invoiceDate": "2026-11-03", "totalAmount": 49.00, "currency": "USD"
+    "invoiceNumber": "INV-2026-1142", "invoiceDate": "2026-11-03", "totalAmount": 49.00, "currency": "USD",
+    "supplierCountry": "US", "vatTreatment": "non_eu_reverse_charge"
   },
   {
     "file": "hinnapakkumine.pdf",
@@ -40,13 +42,15 @@
     "file": "kreeditarve.pdf",
     "note": "Kreeditarve meile – summad negatiivsed.",
     "documentType": "credit_note", "decision": "include",
-    "invoiceNumber": "K-12", "invoiceDate": "2026-11-18", "totalAmount": -124.00, "currency": "EUR", "buyerRegCode": "14827364"
+    "invoiceNumber": "K-12", "invoiceDate": "2026-11-18", "totalAmount": -124.00, "currency": "EUR", "buyerRegCode": "14827364",
+    "supplierCountry": "EE", "vatTreatment": "domestic_input_vat"
   },
   {
     "file": "kviitung-domeen.pdf",
     "note": "Kaardimakse kviitung, ostja nimi on, registrikoodi pole.",
     "documentType": "receipt", "decision": "include",
-    "invoiceNumber": "R-4410", "invoiceDate": "2026-11-02", "totalAmount": 18.60, "currency": "EUR"
+    "invoiceNumber": "R-4410", "invoiceDate": "2026-11-02", "totalAmount": 18.60, "currency": "EUR",
+    "vatTreatment": "domestic_input_vat"
   },
   {
     "file": "arve-oktoober.pdf",
@@ -59,5 +63,12 @@
     "note": "Parkimise kviitung ilma ostjata – võib olla ettevõtte kulu, inimene otsustab.",
     "documentType": "receipt", "decision": "review",
     "invoiceNumber": "P-77812", "invoiceDate": "2026-11-08", "totalAmount": 6.00
+  },
+  {
+    "file": "arve-el-poordmaks.pdf",
+    "note": "Iiri tarkvaraarve ilma KM-ita, märkega „Reverse charge“ – EL pöördmaksustamine. Kuupäev kujul 09/11/2026 (päev/kuu).",
+    "documentType": "invoice", "decision": "include",
+    "invoiceNumber": "SE-30871", "invoiceDate": "2026-11-09", "totalAmount": 89.00, "currency": "EUR", "buyerRegCode": "14827364",
+    "supplierCountry": "IE", "vatTreatment": "eu_reverse_charge"
   }
 ]

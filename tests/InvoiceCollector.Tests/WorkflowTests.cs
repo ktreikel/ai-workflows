@@ -76,14 +76,15 @@ public class DraftComposerTests
         {
             new ProcessedDocument(Mail("a.pdf"), new ExtractionOutcome(Invoice(total: 1240m), TokenUsage.Zero, TimeSpan.Zero, "f"), FilterDecision.Include("")),
             new ProcessedDocument(Mail("b.pdf"), new ExtractionOutcome(Invoice(number: "K-12", total: -124m), TokenUsage.Zero, TimeSpan.Zero, "f"), FilterDecision.Include("")),
-            new ProcessedDocument(Mail("c.pdf"), new ExtractionOutcome(Invoice(number: "INV-1", supplier: "Cloud Example Inc.", total: 49m, currency: "USD"), TokenUsage.Zero, TimeSpan.Zero, "f"), FilterDecision.Include("")),
+            new ProcessedDocument(Mail("c.pdf"), new ExtractionOutcome(Invoice(number: "INV-1", supplier: "Cloud Example Inc.", total: 49m, currency: "USD", supplierCountry: "US"), TokenUsage.Zero, TimeSpan.Zero, "f"), FilterDecision.Include("")),
         };
 
         var message = DraftComposer.Compose(docs, November, Us, "raamatupidaja@naide.ee", "kert@naide.ee");
 
         Assert.Equal("Bilderman grupp OÜ ostuarved – november 2026", message.Subject);
         Assert.Equal("raamatupidaja@naide.ee", message.To.Mailboxes.Single().Address);
-        Assert.Equal(3, message.Attachments.Count());
+        Assert.Equal(3, message.Attachments.OfType<MimePart>().Count(a => a.FileName.EndsWith(".pdf")));
+        Assert.Contains(message.Attachments.OfType<MimePart>(), a => a.FileName == "kaibemaks-2026-11.csv");
         Assert.Contains(message.Attachments.OfType<MimePart>(), a => a.FileName == "2026-11-05 Tarnija Näide AS 2026-118.pdf");
 
         var totals = DraftComposer.Totals(docs);
@@ -116,7 +117,7 @@ public class CollectorServiceTests
         Assert.Equal(new[] { "katki.pdf" }, result.NeedsReview.Select(d => d.Source.FileName));
         Assert.Equal(2, result.Skipped.Count());
         Assert.NotNull(result.Draft);
-        Assert.Single(result.Draft!.Attachments);
+        Assert.Equal(2, result.Draft!.Attachments.Count()); // PDF + käibemaksu CSV
 
         // Otsiti novembri algusest kuni 10 päeva pärast lõppu
         Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 10)), mail.LastQuery);

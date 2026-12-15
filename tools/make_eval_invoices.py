@@ -135,4 +135,12 @@ doc("kviitung-ostjata.pdf", "KVIITUNG", ["Parkimine Näide AS", "Reg. kood 10000
     [("Parkimine, 3 h", "1", "4,84", "4,84")],
     [("Summa km-ta", "4,84"), ("Käibemaks 24%", "1,16"), ("Makstud", "6,00")])
 
+doc("arve-el-poordmaks.pdf", "INVOICE", ["Software Example Ltd", "1 Example Quay, Dublin 2, Ireland", "VAT IE1234567X"],
+    ["Bill to:", "Bilderman grupp OÜ", "Reg. code 14827364", "Tallinn, Estonia"],
+    [("Invoice no", "SE-30871"), ("Invoice date", "09/11/2026"), ("Due date", "23/11/2026")],
+    [("Design software licence, Nov 2026", "1", "89.00", "89.00")],
+    [("Net", "89.00"), ("VAT 0%", "0.00"), ("Total", "89.00")],
+    ["Reverse charge – VAT to be accounted for by the recipient (Article 196, Directive 2006/112/EC)."],
+    headers=("Description", "Qty", "Price", "Amount"))
+
 print("valmis:", sorted(f for f in os.listdir(OUT) if f.endswith(".pdf")))

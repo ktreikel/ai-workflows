@@ -18,10 +18,12 @@ static class TestData
         string? date = "2026-11-05",
         decimal? total = 1240m,
         string supplier = "Tarnija Näide AS",
-        string? currency = "EUR") => new()
+        string? currency = "EUR",
+        string? supplierCountry = "EE") => new()
     {
         DocumentType = type,
         SupplierName = supplier,
+        SupplierCountry = supplierCountry,
         BuyerName = buyerName,
         BuyerRegCode = buyerRegCode,
         InvoiceNumber = number,

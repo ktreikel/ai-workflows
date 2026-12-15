@@ -81,6 +81,8 @@ static async Task<int> ExtractAsync(IInvoiceExtractor extractor, Dictionary<stri
     Console.WriteLine(JsonSerializer.Serialize(outcome.Data, Json));
     Console.WriteLine();
     Console.WriteLine($"Ostja vastavus ({CompanyIdentity.Bilderman.Name}): {InvoiceFilter.MatchBuyer(outcome.Data, CompanyIdentity.Bilderman)}");
+    var vat = VatClassifier.Classify(outcome.Data);
+    Console.WriteLine($"Käibemaks: {VatClassifier.Label(vat.Treatment)} – {vat.Explanation}");
     PrintUsage(outcome.Model, outcome.Usage, outcome.Duration);
     return 0;
 }
@@ -178,6 +180,7 @@ static async Task<int> CollectAsync(IInvoiceExtractor extractor, ExtractorOption
 
     foreach (var t in DraftComposer.Totals(result.Included))
         WriteColored(ConsoleColor.Cyan, $"Kokku {t.Currency}: {t.Net:N2} + KM {t.Vat:N2} = {t.Total:N2}");
+    PrintVat(result.Included);
     PrintUsage(extractorOptions.Model, result.Usage, null, perDocument: result.Documents.Count);
 
     if (result.Draft is null)
@@ -216,6 +219,22 @@ static void PrintGroup(string title, ConsoleColor color, IEnumerable<ProcessedDo
         Console.WriteLine($"   {what}");
         Console.WriteLine($"      ← {d.Decision.Reason} · kiri: „{d.Source.Subject}“ ({d.Source.FileName})");
     }
+    Console.WriteLine();
+}
+
+static void PrintVat(IEnumerable<ProcessedDocument> included)
+{
+    var rows = included.Where(d => d.Extraction is not null)
+        .Select(d => (d.Extraction!.Data, Vat: VatClassifier.Classify(d.Extraction!.Data))).ToList();
+    if (rows.Count == 0)
+        return;
+
+    Console.WriteLine();
+    Console.WriteLine("Käibemaks (soovitus):");
+    foreach (var v in VatClassifier.Summarize(rows))
+        Console.WriteLine($"   {VatClassifier.Label(v.Treatment),-34} {v.Count,2} tk  ilma KM-ta {v.Net,10:N2}  sisend-KM {v.InputVat,9:N2}  pöörd-KM {v.ReverseChargeVat,9:N2} {v.Currency}");
+    foreach (var (data, vat) in rows.Where(r => r.Vat.NeedsAttention))
+        WriteColored(ConsoleColor.Yellow, $"   ! {data.SupplierName} nr {data.InvoiceNumber}: {vat.Explanation}");
     Console.WriteLine();
 }
 
