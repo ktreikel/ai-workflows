@@ -8,7 +8,7 @@ else
 {
     <table class="ledger">
         <thead>
-            <tr><th class="mark"></th><th>Kuupäev</th><th>Pool</th><th>Arve nr</th><th class="num">Summa</th><th>Käibemaks</th></tr>
+            <tr><th class="mark"></th><th>Kuupäev</th><th>Pool</th><th class="ref">Arve nr</th><th class="num">Summa ja käibemaks</th></tr>
         </thead>
         <tbody>
             @foreach (var d in Items)
@@ -25,9 +25,14 @@ else
                             <span class="why">@d.StatusReason</span>
                         }
                     </td>
-                    <td>@d.Data.InvoiceNumber</td>
-                    <td class="num">@(d.Data.TotalAmount?.ToString("N2", Et)) <small>@d.Data.Currency</small></td>
-                    <td class="vat">@(vat is null ? "" : VatClassifier.Label(vat.Treatment))</td>
+                    <td class="ref">@d.Data.InvoiceNumber</td>
+                    <td class="num">
+                        @(d.Data.TotalAmount?.ToString("N2", Et)) <small>@d.Data.Currency</small>
+                        @if (vat is not null)
+                        {
+                            <span class="vat">@VatClassifier.Label(vat.Treatment)</span>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>

@@ -88,7 +88,8 @@ h2 a, h1 a { color: inherit; text-decoration: none; }
 .back { font-size: .92rem; text-decoration: none; }
 .back::before { content: "‹ "; }
 
-.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2.5rem; align-items: start; }
+.intake { min-width: 0; }
+.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 2.5rem; align-items: start; }
 .desk-grid > .intake > h2:first-of-type { margin-top: 2rem; }
 
 /* ── Nupud ───────────────────────────────────────────────────────────────── */
@@ -150,15 +151,16 @@ input[type=date] { width: auto; }
 
 /* ── Pearaamat (tabel): joonitud read, punane veerisejoon ────────────────── */
 table.ledger { width: 100%; border-collapse: collapse; background: var(--sheet); font-size: .95rem; }
-.ledger th { text-align: left; font-weight: 650; font-size: .82rem; color: var(--ink-soft); padding: .55rem .7rem; border-bottom: 2px solid var(--ink); }
+.ledger th { white-space: nowrap; text-align: left; font-weight: 650; font-size: .82rem; color: var(--ink-soft); padding: .55rem .7rem; border-bottom: 2px solid var(--ink); }
 .ledger td { padding: .6rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .ledger .mark { width: 1%; white-space: nowrap; border-right: 3px double var(--margin); padding-right: .8rem; }
-.ledger .num { text-align: right; white-space: nowrap; }
+.ledger .num, .ledger .ref { text-align: right; white-space: nowrap; }
+.ledger .ref { text-align: left; }
 .ledger .num small { color: var(--ink-soft); }
 .ledger td a { font-weight: 600; text-decoration: none; color: var(--ink); }
 .ledger td a:hover { text-decoration: underline; }
 .ledger .why { display: block; color: var(--ink-soft); font-size: .82rem; margin-top: .15rem; }
-.ledger .vat { color: var(--ink-soft); font-size: .88rem; }
+.ledger .vat { display: block; color: var(--ink-soft); font-size: .8rem; white-space: normal; }
 .ledger tr.flag td:not(.mark) { background: #fff7e8; }
 .ledger tr.done td { color: var(--ink-soft); }
 .dir { font-size: .76rem; font-weight: 600; margin-left: .35rem; padding: 0 .35rem; border-radius: 3px; }
@@ -195,8 +197,8 @@ ul.index li a:first-letter { text-transform: uppercase; }
 
 .month-nav { display: flex; align-items: center; gap: 1rem; }
 .month-nav h1:first-letter { text-transform: uppercase; }
-.month-nav .step { font-size: 2rem; line-height: 1; text-decoration: none; padding: 0 .4rem; color: var(--ink-soft); }
-.month-nav .step:hover { color: var(--binding); }
+.month-nav .step { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; font-size: 1.5rem; font-weight: 500; line-height: 1; text-decoration: none; color: var(--ink); border: 1.5px solid var(--rule-strong); border-radius: 4px; }
+.month-nav .step:hover { border-color: var(--binding); color: var(--binding); }
 
 /* ── Dokument: PDF ja vorm kõrvuti ───────────────────────────────────────── */
 .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
@@ -239,7 +241,7 @@ ul.chips li button { border: 0; background: none; font: inherit; font-size: 1.1r
 
 /* ── Kitsas ekraan ───────────────────────────────────────────────────────── */
 @media (max-width: 1080px) {
-  .desk-grid { grid-template-columns: 1fr; }
+  .desk-grid { grid-template-columns: minmax(0, 1fr); }
   .month-card { position: static; order: -1; }
   .split { grid-template-columns: 1fr; }
   iframe.pdf { position: static; height: 70vh; }
@@ -251,5 +253,6 @@ ul.chips li button { border: 0; background: none; font: inherit; font-size: 1.1r
   .spine nav { flex-direction: row; flex-wrap: wrap; }
   .who { margin-top: 0; }
   .invoice-form .row { flex-direction: column; gap: 0; }
-  .ledger .vat, .ledger th:last-child { display: none; }
+  .ledger { display: block; overflow-x: auto; }
+  .desk { padding-top: 1.5rem; }
 }

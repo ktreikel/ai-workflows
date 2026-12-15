@@ -7,7 +7,7 @@
 > for Estonian small businesses. It takes PDFs from Gmail or uploads, Claude reads them, and plain code
 > decides whether each one is a purchase or a sale and how VAT applies. A person confirms every invoice,
 > and the result is a monthly VAT (KMD) estimate plus a CSV for the accountant. It ships with evals,
-> ~90 tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
+> 100+ tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
 
 Projekti ehitas [Bilderman](https://bilderman.eu) õppe- ja näidisprojektina, et näidata, kuidas AI-automatsioon
 käib päriselt: struktureeritud väljund, evalid, testid ja inimene otsuse juures, mitte ainult demo.
@@ -40,6 +40,8 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
 4. **Seaded → Claude'i API võti.** Loo võti lehel [platform.claude.com](https://platform.claude.com) (API Keys)
    ja pane seal ka kulupiirang. Ühe arve lugemine maksab alla 0,1 sendi.
 5. Lohista PDF-arved aknasse, vaata üle ja kinnita. Kuu vaates on käibemaksu hinnang ja CSV raamatupidajale.
+6. Soovi korral **Too Gmailist**: vali ajavahemik ja märksõnad (nt arve, invoice, `from:elektrum.ee`).
+   Selleks on vaja ühekordselt luua oma Google'i võtmefail. Rakendus juhendab samm-sammult.
 
 Kõik andmed (andmebaas, PDF-id) jäävad **sinu arvutisse**: Windowsis `%LOCALAPPDATA%\Arved`, Macis
 `~/Library/Application Support/Arved`. Varunda seda kausta. Arvete PDF-id lähevad lugemiseks ainult Anthropicu API-sse.
@@ -51,7 +53,7 @@ Vaja on [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```powershell
 git clone https://github.com/ktreikel/ai-workflows.git
 cd ai-workflows
-dotnet test                                                # ~90 testi, API-t pole vaja
+dotnet test                                                # 100+ testi, API-t pole vaja
 dotnet run --project src/InvoiceApp                        # rakendus: http://127.0.0.1:5180
 ```
 
