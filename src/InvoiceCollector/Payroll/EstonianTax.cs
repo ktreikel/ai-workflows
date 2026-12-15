@@ -38,7 +38,7 @@ public sealed record TaxYear(
     /// <summary>Ettevõtte tulumaks netosummalt: 22/78.</summary>
     public decimal CorporateTaxOnNet(decimal net) => Round(net * CorporateIncomeTax / (1 - CorporateIncomeTax));
 
-    internal static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+    public static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
 
 /// <param name="Gross">Brutotasu, mis kuu jooksul välja maksti (TSD on kassapõhine).</param>
