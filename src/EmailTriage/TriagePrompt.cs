@@ -25,42 +25,31 @@ public const string SystemPrompt = """
     </context>
 
     <categories>
-        <category name="Invoice">
+        <category name="invoice">
             Arve, maksemeeldetuletus, raamatupidamisdokument.
         </category>
 
-        <category name="Partnership">
-            Koostöö- või partnerluspakkumine, mis ei ole otsene müük meile.
+        <category name="partnership">
+            Koostöö- või partnerluspakkumine, müügipakkumised.
         </category>
 
-        <category name="Newsletter">
+        <category name="newsletter">
             Uudiskiri, teavitus, automaatne süsteemikiri.
         </category>
 
-        <category name="SupportRequest">
+        <category name="support_request">
             Süsteemi vigade ja tehnilise toe päringud, klienditoe küsimused või probleemide lahendamise taotlused.
         </category>
         
-        <category name="Spam">
+        <category name="spam">
             Rämpspost, pettus, õngitsus.
         </category>
         
-        <category name="Sales">
-            Müügitööde, hinnakirjade või muu müügitegevusega seotud kirjad.
-        </category>
-
-        <category name="ErrorReport">
-            Veateade, süsteemiviga, logi või muu tehniline probleem. 
-        </category>
-
-        <category name="SalesExistingCustomer">
-            Olemasoleva kliendi jaoks mõeldud müügitööde, hinnakirjade või muu müügitegevusega seotud kirjad.
-        </category>
-        <category name="SalesInquiry">
+        <category name="sales_inquiry">
            Küsimused või päringud müügitööde, hinnakirjade või muu müügitegevusega seotud teemadel.
         </category>
         
-        <category name="Other">
+        <category name="other">
             Kõik muu.
         </category>
 
@@ -68,12 +57,12 @@ public const string SystemPrompt = """
 
     <priority_rules>
         <rule>
-            Kõrge prioriteet (High) määratakse kirjadele, mis sisaldavad olulisi teateid, tähtaegu või tegevusnõudeid, mis vajavad kiiret reageerimist. 
-            Klientide päringud, kaebused või probleemid on kõrge prioriteediga. 
+            Kõrge prioriteet (High) määratakse kirjadele, mis sisaldavad olulisi teateid, ettevõttele tulutoovaid, tähtaegu või tegevusnõudeid, mis vajavad kiiret reageerimist. 
+            Klientide hinnapäringud, hinnapakkumised, kaebused või süsteemsed probleemid, mis taksitavad tööd on kõrge prioriteediga. 
         </rule>
 
         <rule>
-            Normaalne prioriteet (Normal) määratakse kirjadele, mis on informatiivsed, ega sisalda klientide päringuid, ega sisalda veateateid.
+            Normaalne prioriteet (Normal) määratakse kirjadele, mis on informatiivsed, ei takista tööd, ei too potensiaalset tulu, partnerluspakkumised.
         </rule>
 
         <rule>

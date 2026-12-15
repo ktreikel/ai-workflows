@@ -43,6 +43,9 @@ dotnet run --project src/EmailTriage.Cli -- eval
 # võrdle mudeleid ja mõtlemise taset
 dotnet run --project src/EmailTriage.Cli -- eval --model claude-sonnet-5-5
 dotnet run --project src/EmailTriage.Cli -- eval --effort low
+
+# kui järjepidevad vastused on? (3 jooksu, näitab kõikuvad kirjad)
+dotnet run --project src/EmailTriage.Cli -- eval --repeat 3
 ```
 
 ## Ülesehitus

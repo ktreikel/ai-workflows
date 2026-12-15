@@ -102,9 +102,11 @@ static async Task<int> EvalAsync(IEmailClassifier classifier, ClassifierOptions 
     var root = FindRepoRoot();
     var datasetPath = options.GetValueOrDefault("dataset") ?? Path.Combine(root, "evals", "dataset.json");
     var parallel = int.Parse(options.GetValueOrDefault("parallel") ?? "4", CultureInfo.InvariantCulture);
+    var repeat = Math.Max(1, int.Parse(options.GetValueOrDefault("repeat") ?? "1", CultureInfo.InvariantCulture));
     var cases = EvalDataset.Load(datasetPath);
 
-    Console.WriteLine($"Eval: {cases.Count} kirja · mudel {classifierOptions.Model} · effort {classifierOptions.Effort ?? "vaikimisi"}");
+    Console.WriteLine($"Eval: {cases.Count} kirja · mudel {classifierOptions.Model} · effort {classifierOptions.Effort ?? "vaikimisi"}" +
+                      (repeat > 1 ? $" · {repeat} jooksu" : ""));
     Console.WriteLine();
 
     var results = await EvalRunner.RunAsync(classifier, cases, parallel, onResult: r =>
@@ -122,9 +124,28 @@ static async Task<int> EvalAsync(IEmailClassifier classifier, ClassifierOptions 
         }
     });
 
+    // --repeat N: sama andmestik veel N-1 korda, et näha, kui järjepidevalt mudel vastab.
+    var runs = new List<IReadOnlyList<EvalResult>> { results };
+    for (var run = 2; run <= repeat; run++)
+    {
+        Console.WriteLine($"  … jooks {run}/{repeat}");
+        runs.Add(await EvalRunner.RunAsync(classifier, cases, parallel));
+    }
+
     var report = EvalScorer.Score(results);
 
     Console.WriteLine();
+    if (repeat > 1)
+    {
+        var scores = runs.Select(EvalScorer.Score).ToList();
+        WriteColored(ConsoleColor.Cyan,
+            $"Kategooria täpsus jooksude kaupa:  {string.Join("  ", scores.Select(s => s.CategoryAccuracy.ToString("P0")))}  (keskmine {scores.Average(s => s.CategoryAccuracy):P0})");
+        WriteColored(ConsoleColor.Cyan,
+            $"Prioriteedi täpsus jooksude kaupa: {string.Join("  ", scores.Select(s => s.PriorityAccuracy.ToString("P0")))}  (keskmine {scores.Average(s => s.PriorityAccuracy):P0})");
+        PrintStability(StabilityAnalyzer.Analyze(runs));
+        Console.WriteLine();
+        Console.WriteLine("Allpool: 1. jooksu detailid.");
+    }
     WriteColored(ConsoleColor.Cyan, $"Kategooria täpsus:  {report.CategoryAccuracy:P0}");
     WriteColored(ConsoleColor.Cyan, $"Prioriteedi täpsus: {report.PriorityAccuracy:P0}");
     if (report.Errors > 0)
@@ -167,6 +188,36 @@ static async Task<int> EvalAsync(IEmailClassifier classifier, ClassifierOptions 
 }
 
 // ── abimeetodid ─────────────────────────────────────────────────────────────
+
+static void PrintStability(IReadOnlyList<CaseStability> stability)
+{
+    var unstable = stability.Where(s => !s.IsStable).ToList();
+    var alwaysWrong = stability.Where(s => s.IsStable && s.CorrectRuns == 0).ToList();
+
+    Console.WriteLine();
+    WriteColored(unstable.Count == 0 ? ConsoleColor.Green : ConsoleColor.Yellow,
+        $"Stabiilsus: {stability.Count - unstable.Count}/{stability.Count} kirja said igal jooksul sama vastuse.");
+
+    if (unstable.Count > 0)
+    {
+        WriteColored(ConsoleColor.Yellow, "Ebastabiilsed – prompt ei otsusta neid, mudel arvab (vaata põhjenduste erinevust):");
+        foreach (var s in unstable)
+        {
+            Console.WriteLine($"  • {s.Case.Id}  (oodati {s.Case.ExpectedCategory} / {s.Case.ExpectedPriority}, õige {s.CorrectRuns}/{s.Runs})");
+            foreach (var v in s.Variants)
+                Console.WriteLine(v.IsError
+                    ? $"      {v.Count}×  VIGA: {v.ExampleReasoning}"
+                    : $"      {v.Count}×  {v.Category} / {v.Priority} – {v.ExampleReasoning}");
+        }
+    }
+
+    if (alwaysWrong.Count > 0)
+    {
+        WriteColored(ConsoleColor.Yellow, "Järjekindlalt valed – reegel puudub promptist või on vale:");
+        foreach (var s in alwaysWrong)
+            Console.WriteLine($"  • {s.Case.Id}: alati {s.Variants[0].Category} / {s.Variants[0].Priority}, oodati {s.Case.ExpectedCategory} / {s.Case.ExpectedPriority}");
+    }
+}
 
 static void PrintCost(string model, TokenUsage usage, TimeSpan duration, int perEmail = 1)
 {
@@ -216,7 +267,7 @@ static void WriteColored(ConsoleColor color, string text)
 static void PrintUsage() => Console.WriteLine("""
     Kasutamine:
       triage classify <kirja-fail>
-      triage eval [--model claude-haiku-5-5] [--effort low|medium|high] [--parallel 4] [--min-accuracy 0.9]
+      triage eval [--model claude-haiku-5-5] [--effort low|medium|high] [--repeat 3] [--parallel 4] [--min-accuracy 0.9]
     """);
 
 partial class Program
