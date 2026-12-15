@@ -59,8 +59,20 @@ catch (Exception ex) when (ex is TriageException or Anthropic.Exceptions.Anthrop
 
 static async Task<int> ClassifyAsync(IEmailClassifier classifier, Dictionary<string, string?> options)
 {
-    var path = options.GetValueOrDefault("_")
-        ?? throw new ArgumentException("Anna kirja fail: classify samples/hinnaparing.txt");
+    var path = options.GetValueOrDefault("_");
+    if (path is null)
+    {
+        WriteColored(ConsoleColor.Yellow, "Anna kirja fail, näiteks:  classify samples/hinnaparing.txt");
+        var samples = Path.Combine(FindRepoRoot(), "samples");
+        if (Directory.Exists(samples))
+            Console.WriteLine("Näidiskirjad: " + string.Join(", ", Directory.GetFiles(samples, "*.txt").Select(f => "samples/" + Path.GetFileName(f))));
+        return 1;
+    }
+    if (!File.Exists(path))
+    {
+        WriteColored(ConsoleColor.Red, $"Faili ei leitud: {path}");
+        return 1;
+    }
 
     var email = EmailParser.Parse(await File.ReadAllTextAsync(path));
     var outcome = await classifier.ClassifyAsync(email);
