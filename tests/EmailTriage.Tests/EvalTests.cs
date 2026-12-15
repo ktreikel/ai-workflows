@@ -90,3 +90,37 @@ public class EvalTests
         Assert.Null(Pricing.EstimateUsd("tundmatu-mudel", new TokenUsage(1, 1)));
     }
 }
+
+public class StabilityTests
+{
+    static EvalCase Case(string id) => new()
+    {
+        Id = id, From = "x@y.ee", Subject = id, Body = id,
+        Received = DateTimeOffset.Parse("2026-12-15T09:00:00+02:00"),
+        ExpectedCategory = EmailCategory.Invoice, ExpectedPriority = Priority.High,
+    };
+
+    [Fact]
+    public async Task Finds_cases_where_the_model_answers_differently_between_runs()
+    {
+        var cases = new[] { Case("stabiilne"), Case("kõikuv") };
+        var call = 0;
+        // "kõikuv" vastab vaheldumisi invoice ja spam
+        var classifier = new FakeClassifier(email => email.Subject == "kõikuv" && call++ % 2 == 1
+            ? FakeClassifier.Result(EmailCategory.Spam, Priority.Low)
+            : FakeClassifier.Result(EmailCategory.Invoice, Priority.High));
+
+        var runs = new List<IReadOnlyList<EmailTriage.Evals.EvalResult>>();
+        for (var i = 0; i < 4; i++)
+            runs.Add(await EmailTriage.Evals.EvalRunner.RunAsync(classifier, cases, maxParallel: 1));
+
+        var stability = EmailTriage.Evals.StabilityAnalyzer.Analyze(runs);
+
+        Assert.True(stability[0].IsStable);
+        Assert.Equal(4, stability[0].CorrectRuns);
+
+        Assert.False(stability[1].IsStable);
+        Assert.Equal(2, stability[1].Variants.Count);
+        Assert.Equal(2, stability[1].CorrectRuns);
+    }
+}
