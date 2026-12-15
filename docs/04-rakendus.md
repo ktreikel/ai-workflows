@@ -1,11 +1,12 @@
-# Etapp 4 – Arvete rakendus (Blazor + PostgreSQL), tulevase SaaS-i alus
+# Etapp 4 – Arvete rakendus (Blazor + SQLite), allalaaditav programm
 
 Rakendus kasutab sama loogikat mis käsurida (`InvoiceCollector`: Claude loeb, kood otsustab, käibemaksu reeglid).
-Kasutajaliides on brauseris ja andmed on PostgreSQL-is.
+Kasutajaliides on brauseris ja andmed on SQLite'i failis kasutaja arvutis.
+Kasutaja ei paigalda midagi: ta laeb alla zip-faili ja käivitab `Arved.exe`.
 
 ```
 Brauser (Blazor Server)
-   │  lohista PDF ──► DocumentService ──► failihoidla (App_Data/files) + PostgreSQL (Documents)
+   │  lohista PDF ──► DocumentService ──► failihoidla (…/Arved/files) + SQLite (…/Arved/arved.db)
    │                        │
    │                        └─► ExtractionQueue ──► ExtractionWorker (taustal, 2 korraga)
    │                                                   └─► Claude loeb → InvoiceFilter: ost/müük/kõrvale
@@ -13,39 +14,55 @@ Brauser (Blazor Server)
    └─ kuu vaade: KMD hinnang + CSV
 ```
 
-## Käivitamine (kohalikult)
+## Käivitamine
 
+**Kasutajale:** vaata README „Kasutamine“. Lae alla, paki lahti, käivita `Arved.exe` ja lisa seadetes API võti.
+
+**Arendajale:**
 ```powershell
-# 1. Andmebaas (Docker Desktop peab töötama)
-docker compose up -d          # andmebaas pordil 55432
-
-# 2. EF Core tööriist (üks kord)
-dotnet tool install --global dotnet-ef
-
-# 3. Esimene migratsioon – loob andmebaasi tabelite kirjelduse koodina (src/InvoiceApp/Migrations)
-dotnet ef migrations add Algus --project src/InvoiceApp
-
-# 4. Käivita (ANTHROPIC_API_KEY peab olema seatud nagu varem)
-dotnet run --project src/InvoiceApp --launch-profile https
+dotnet run --project src/InvoiceApp          # http://127.0.0.1:5180, andmebaas luuakse ise
 ```
 
-Ava https://localhost:7180 → **Registreeri ettevõte** (nimi, registrikood, e-post, parool) → lohista PDF-id.
+### Miks SQLite, mitte PostgreSQL?
 
-**Migratsioonid commit'i repo'sse.** Need on andmebaasi ajalugu. Kui muudad `Entities.cs` faili
-(nt lisad välja), tee uus migratsioon (`dotnet ef migrations add LisasinXxx --project src/InvoiceApp`).
-Arenduses rakendub see käivitamisel automaatselt.
+Esimene versioon kasutas PostgreSQL-i Dockeris. See on mõistlik serveris, kus kasutajaid on palju, aga
+tavakasutaja jaoks oli see liiga keeruline (Docker, pordid, paroolid). Üks inimene oma arvutis vajab
+**ühte faili**, ja seda SQLite pakub. EF Core'i tõttu muutus koodis vähe: `UseNpgsql` asendus `UseSqlite`-ga,
+lisandus DateTimeOffseti konverter (SQLite ei oska selle järgi sorteerida) ja migratsioonid tehti uuesti.
+
+### Migratsioonid
+
+Andmebaasi muudatused on koodina kaustas `Data/Migrations`. Rakendus rakendab need käivitamisel ise.
+Kui muudad faili `Data/Entities.cs`:
+1. käivita GitHubis **Actions → EF migratsioon → Run workflow** ja anna sellele nimi (nt `LisasinMarkuse`),
+   või kohalikult `dotnet ef migrations add LisasinMarkuse --project src/InvoiceApp --output-dir Data/Migrations`;
+2. merge'i loodud haru `migration/<nimi>`.
+
+Test `Migrations_create_the_same_schema_as_the_model` kukub, kui mudel muutus, aga migratsioon jäi tegemata.
+
+### Seaded ja API võti
+
+Claude'i API võti sisestatakse lehel **Seaded**. See salvestatakse **krüpteeritult**
+(ASP.NET Data Protection, mille võtmed on kaustas `…/Arved/keys` ja Windowsis lisaks DPAPI-ga kaitstud).
+Kui keegi saab kätte ainult andmebaasifaili, ei saa ta sealt võtit kätte. Arendajale toimib ka keskkonnamuutuja `ANTHROPIC_API_KEY`.
+
+### Allalaaditav programm
+
+`.github/workflows/release.yml` ehitab iseseisva programmi (self-contained ja single-file) Windowsi, Maci ja Linuxi jaoks.
+Uus versioon tehakse nii: `git tag v0.2.0 && git push origin v0.2.0`. Zip-failid ilmuvad lehele GitHub → Releases.
 
 ## Mida koodist vaadata
 
 | Fail | Mis seal on |
 |---|---|
 | `Data/Entities.cs` | Organization (klientettevõte), AppUser, Document, InvoiceData |
-| `Data/AppDbContext.cs` | indeksid, unikaalne `(OrganizationId, Sha256)`, enumid tekstina |
+| `Data/AppDbContext.cs` | indeksid, unikaalne `(OrganizationId, Sha256)`, enumid tekstina, DateTimeOffset → arv |
+| `Services/OrganizationSettings.cs` | ettevõtte andmed, krüpteeritud API võti, iga ettevõte oma võtmega |
 | `Services/DocumentService.cs` | üleslaadimine, duplikaadid, parandamine, kinnitamine. **Iga päring filtreerib OrganizationId järgi** |
 | `Services/ExtractionQueue.cs` | taustatöö: üleslaadimine vastab kohe, Claude loeb taustal |
 | `Services/MonthReport.cs` | KMD hinnang: müügi KM + pöörd-KM − sisend-KM, ainult kinnitatud arvetest |
 | `Services/OrganizationClaims.cs` | organisatsioon tuleb sisselogimise küpsisest, mitte URL-ist |
-| `Components/Pages/*.razor` | lehed: ülevaade, kuu, dokument |
+| `Components/Pages/*.razor` | lehed: ülevaade, kuu, dokument, seaded |
 
 ### SaaS-i põhimõtted, mis on juba sees
 
@@ -57,7 +74,7 @@ Arenduses rakendub see käivitamisel automaatselt.
 4. **Kinnitatud dokumenti ei saa kustutada.** See on raamatupidamise algdokument.
 5. **Liidesed vahetatavatele osadele:** `IFileStore` (ketas → S3), `IInvoiceExtractor` (Claude → muu).
 
-## Enne kui seda müüa saab (teekaart)
+## Kui sellest kunagi SaaS teha (teekaart)
 
 | Teema | Miks |
 |---|---|
@@ -66,21 +83,22 @@ Arenduses rakendub see käivitamisel automaatselt.
 | Tellimused | Stripe: paketid, prooviperiood, arveldus |
 | Mitu kasutajat firmas | liikmesus + rollid (omanik, raamatupidaja) |
 | Andmekaitse (GDPR) | privaatsustingimused, andmetöötluse leping (DPA), andmete kustutamine soovi korral, Anthropic alamtöötlejana |
-| Majutus | Docker-konteiner, hallatud PostgreSQL, failid objektisalvestuses, varukoopiad |
+| Majutus | server, PostgreSQL (EF Core'iga vahetatav), failid objektisalvestuses, varukoopiad |
 | KMD fail | XML e-MTA jaoks (ootab Maksuameti skeemifaile), aprillist 2027 XBRL GL |
 | Valuutakurss | EKP kurss USD-arvetele (harjutus 3.2) |
 
 ## Harjutused
 
 ### 🧩 4.1 Migratsioon
-Tee esimene migratsioon (vt „Käivitamine“) ja ava loodud fail `Migrations/*_Algus.cs`. Leia sealt:
-unikaalne indeks `(OrganizationId, Sha256)`, `numeric(18,2)` summad ja `Data_`-eesliitega veerud (omatud tüüp).
+Ava `Data/Migrations/*_Algus.cs` ja leia sealt: unikaalne indeks `(OrganizationId, Sha256)`,
+`Data_`-eesliitega veerud (omatud tüüp) ja `INTEGER` tüüpi `UploadedAt` (DateTimeOffseti konverter).
+Seejärel lisa `Document`-ile väli (nt `string? Comment`), tee migratsioon ja vaata, mida see genereeris.
 
 ### 🧩 4.2 Summade kontroll serveris
 Dokumendi lehel on hoiatus „Ilma KM-ta + KM ≠ kokku“, aga see on ainult kasutajaliideses.
 Lisa sama kontroll `DocumentService.ConfirmAsync`-i: kinnitamine ebaõnnestub, kui summad ei klapi (± 0,02).
 Kirjuta test. Mõtle: miks ei piisa kontrollist ainult brauseris?
 
-### 🧩 4.3 Organisatsiooni seaded
-Lisa leht `/seaded`, kus saab muuta ettevõtte nime, registrikoodi ja KMKR numbrit.
-Mis peaks juhtuma juba loetud dokumentidega, kui registrikood muutub?
+### 🧩 4.3 Varukoopia nupp
+Lisa seadete lehele nupp „Laadi alla varukoopia“: zip-fail, milles on `arved.db` ja kaust `files`.
+Mõtle järele: miks ei tohiks krüpteerimisvõtmeid (`keys`) samasse faili panna?

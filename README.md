@@ -7,7 +7,7 @@
 > for Estonian small businesses. It takes PDFs from Gmail or uploads, Claude reads them, and plain code
 > decides whether each one is a purchase or a sale and how VAT applies. A person confirms every invoice,
 > and the result is a monthly VAT (KMD) estimate plus a CSV for the accountant. It ships with evals,
-> ~90 tests and a Blazor + PostgreSQL app. The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
+> ~90 tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
 
 Projekti ehitas [Bilderman](https://bilderman.eu) õppe- ja näidisprojektina, et näidata, kuidas AI-automatsioon
 käib päriselt: struktureeritud väljund, evalid, testid ja inimene otsuse juures, mitte ainult demo.
@@ -18,7 +18,7 @@ käib päriselt: struktureeritud väljund, evalid, testid ja inimene otsuse juur
 |---|---|
 | **EmailTriage** | liigitab sissetuleva e-kirja (kategooria, prioriteet, kontaktandmed) |
 | **InvoiceCollector** (käsurida) | otsib Gmailist kuu ostu- ja müügiarved, Claude loeb PDF-id, kood otsustab, raamatupidajale tehakse **Gmaili mustand** koos arvete, kokkuvõtte ja käibemaksu CSV-ga |
-| **InvoiceApp** (veebirakendus) | lohista PDF-id brauserisse, vaata üle ja paranda, kinnita. Kuu vaates on KMD hinnang ja CSV |
+| **InvoiceApp** (allalaaditav programm) | lohista PDF-id brauserisse, vaata üle ja paranda, kinnita. Kuu vaates on KMD hinnang ja CSV |
 
 ```
 PDF ─► Claude loeb FAKTE ─► KOOD otsustab ─────────────► inimene kinnitab ─► kokkuvõte / CSV / mustand
@@ -29,40 +29,42 @@ PDF ─► Claude loeb FAKTE ─► KOOD otsustab ──────────
 Põhimõte, millel kõik põhineb: **mudel tuvastab fakte, kood teeb otsused.** Registrikoodi võrdlus,
 perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte prompt.
 
-## Kiirstart
+## Kasutamine (ei vaja programmeerimist)
 
-Vaja on [.NET 10 SDK](https://dotnet.microsoft.com/download) ja [Anthropicu API võtit](https://platform.claude.com).
-Rakenduse jaoks on vaja ka [Dockerit](https://www.docker.com/) (PostgreSQL).
+1. Lae alla oma arvuti versioon lehelt **[Releases](https://github.com/ktreikel/ai-workflows/releases/latest)**:
+   `Arved-win-x64.zip` (Windows), `Arved-osx-arm64.zip` (Mac M1–M4) või `Arved-linux-x64.zip`.
+2. Paki zip lahti ja käivita **Arved.exe** (Macis `Arved`). Brauser avaneb ise aadressil http://127.0.0.1:5180.
+   - Windows võib öelda „Windows protected your PC“, sest programm pole allkirjastatud. Vali **More info → Run anyway**.
+   - Macis tee esimesel korral paremklõps → **Open**.
+3. **Registreeri** oma ettevõte (nimi, registrikood, e-post, parool).
+4. **Seaded → Claude'i API võti.** Loo võti lehel [platform.claude.com](https://platform.claude.com) (API Keys)
+   ja pane seal ka kulupiirang. Ühe arve lugemine maksab alla 0,1 sendi.
+5. Lohista PDF-arved aknasse, vaata üle ja kinnita. Kuu vaates on käibemaksu hinnang ja CSV raamatupidajale.
+
+Kõik andmed (andmebaas, PDF-id) jäävad **sinu arvutisse**: Windowsis `%LOCALAPPDATA%\Arved`, Macis
+`~/Library/Application Support/Arved`. Varunda seda kausta. Arvete PDF-id lähevad lugemiseks ainult Anthropicu API-sse.
+
+## Arendajale
+
+Vaja on [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 git clone https://github.com/ktreikel/ai-workflows.git
 cd ai-workflows
-$env:ANTHROPIC_API_KEY = "sk-ant-..."     # võti AINULT keskkonnamuutujas, mitte repos
-
-dotnet test                                # ~90 testi, API-t pole vaja
+dotnet test                                                # ~90 testi, API-t pole vaja
+dotnet run --project src/InvoiceApp                        # rakendus: http://127.0.0.1:5180
 ```
 
-### Veebirakendus
+Käsurea töövoogudeks (e-kirjade liigitus, Gmail → raamatupidaja) on vaja API võtit keskkonnamuutujas:
 
 ```powershell
-docker compose up -d                                       # PostgreSQL pordil 55432
-dotnet tool install --global dotnet-ef
-dotnet ef migrations add Algus --project src/InvoiceApp
-dotnet run --project src/InvoiceApp --launch-profile https
-```
-Ava https://localhost:7180, registreeri **oma ettevõte** (nimi ja registrikood) ja lohista sinna PDF-arved.
-Täpsem juhend: [docs/04-rakendus.md](docs/04-rakendus.md).
-
-### Käsurida (Gmail → raamatupidaja)
-
-```powershell
-copy invoice-collector.example.json invoice-collector.json   # pane OMA ettevõte ja raamatupidaja e-post
-dotnet run --project src/InvoiceCollector.Cli -- extract evals/invoices/arve-tarnija.pdf
+$env:ANTHROPIC_API_KEY = "sk-ant-..."                      # AINULT keskkonnamuutujas, mitte repos
+copy invoice-collector.example.json invoice-collector.json # pane OMA ettevõte ja raamatupidaja e-post
 dotnet run --project src/InvoiceCollector.Cli -- eval --repeat 3
 dotnet run --project src/InvoiceCollector.Cli -- collect --dry-run
 ```
-Gmaili seadistamiseks on vaja oma Google Cloudi projekti ja OAuth Desktop clienti. Juhend on failis
-[docs/02-arved-gmailist.md](docs/02-arved-gmailist.md).
+Gmaili jaoks on vaja oma Google Cloudi projekti. Juhend on failis [docs/02-arved-gmailist.md](docs/02-arved-gmailist.md).
+Uus versioon allalaadimiseks: `git tag v0.2.0 && git push origin v0.2.0`. Release workflow ehitab zip-failid.
 
 ## Õppematerjal
 
@@ -73,7 +75,7 @@ Iga etapp on eraldi juhend koos harjutustega (🧩):
 | 1 | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik, kulu, prompt caching |
 | 2 | [Arved Gmailist raamatupidajale](docs/02-arved-gmailist.md) | PDF-id Claude'iga, mudel tuvastab ja kood otsustab, Gmail API (OAuth), duplikaadid |
 | 3 | [Käibemaksu tehinguread](docs/03-kaibemaks.md) | ärireeglid koodis, müügiarved, CSV Excelile, skeemi keerukuse piirid |
-| 4 | [Arvete rakendus](docs/04-rakendus.md) | Blazor, PostgreSQL + EF Core, mitme kliendi eraldatus, taustatöö |
+| 4 | [Arvete rakendus](docs/04-rakendus.md) | Blazor, SQLite + EF Core migratsioonid, krüpteeritud seaded, taustatöö, allalaaditav programm |
 
 ## Ülesehitus
 
@@ -88,7 +90,7 @@ src/InvoiceCollector/        arvete tuum
   VatClassifier.cs           käibemaksu käsitlus (sisend-KM, pöördmaksustamine, müük…)
   Gmail/GmailClient.cs       PDF-manuste otsing ja mustandi loomine
 src/InvoiceCollector.Cli/    käsurida: extract, eval, collect
-src/InvoiceApp/              veebirakendus (Blazor Server + PostgreSQL)
+src/InvoiceApp/              rakendus (Blazor Server + SQLite), allalaaditav Arved.exe
 evals/                       näidisandmed (kõik väljamõeldud) + oodatud vastused
 tests/                       ühiktestid (ilma API-ta)
 ```
