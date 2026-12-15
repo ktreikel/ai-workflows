@@ -35,7 +35,10 @@
 
 @code {
     [SupplyParameterFromForm]
-    private RegisterModel Input { get; set; } = new();
+    private RegisterModel Input { get; set; } = default!;
+
+    // Vormi postitusel täidab Blazor selle ise; tühja lehe avamisel loome uue.
+    protected override void OnInitialized() => Input ??= new();
 
     private List<string> errors = [];
 

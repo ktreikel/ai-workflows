@@ -17,7 +17,7 @@ Brauser (Blazor Server)
 
 ```powershell
 # 1. Andmebaas (Docker Desktop peab töötama)
-docker compose up -d
+docker compose up -d          # andmebaas pordil 55432
 
 # 2. EF Core tööriist (üks kord)
 dotnet tool install --global dotnet-ef

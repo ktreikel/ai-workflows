@@ -29,7 +29,10 @@
 
 @code {
     [SupplyParameterFromForm]
-    private LoginModel Input { get; set; } = new();
+    private LoginModel Input { get; set; } = default!;
+
+    // Vormi postitusel täidab Blazor selle ise; tühja lehe avamisel loome uue.
+    protected override void OnInitialized() => Input ??= new();
 
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }

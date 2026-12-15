@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: arved
       POSTGRES_PASSWORD: arved_dev
     ports:
-      - "5433:5432"   # 5433, et mitte segada arvutisse paigaldatud PostgreSQL-iga (see kasutab 5432)
+      - "55432:5432"   # haruldane port, et mitte segada arvutis juba töötavate PostgreSQL-idega (5432, 5433…)
     volumes:
       - arved-db:/var/lib/postgresql/data
 
