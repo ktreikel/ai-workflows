@@ -1,0 +1,20 @@
+@using System.Globalization
+
+@* Raamatupidamise tava: summad joondatud paremale, kokkuvõtte all topeltjoon. *@
+<dl class="totals">
+    <dt>Müügi käibemaks</dt><dd>@Money(Report.OutputVat)</dd>
+    @if (Report.ReverseChargeVat != 0)
+    {
+        <dt>Pöördmaksustatav käibemaks</dt><dd>@Money(Report.ReverseChargeVat)</dd>
+    }
+    <dt>Sisendkäibemaks</dt><dd>@Money(-Report.InputVat)</dd>
+    <dt class="sum">@(Report.Payable >= 0 ? "Tasuda" : "Enammakse")</dt><dd class="sum">@Money(Math.Abs(Report.Payable)) €</dd>
+</dl>
+
+@code {
+    private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
+
+    [Parameter, EditorRequired] public MonthReport Report { get; set; } = default!;
+
+    private static string Money(decimal value) => value.ToString("N2", Et);
+}

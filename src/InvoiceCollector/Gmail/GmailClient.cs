@@ -43,6 +43,10 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
         return new GmailClient(service);
     }
 
+    /// <summary>Valmis volitusega (nt veebirakenduse OAuth-voost) – ilma brauseri avamiseta.</summary>
+    public static GmailClient FromCredential(Google.Apis.Http.IConfigurableHttpClientInitializer credential, string applicationName = "Arved") =>
+        new(new GmailService(new BaseClientService.Initializer { HttpClientInitializer = credential, ApplicationName = applicationName }));
+
     public async Task<string> GetEmailAddressAsync(CancellationToken cancellationToken = default) =>
         (await service.Users.GetProfile("me").ExecuteAsync(cancellationToken)).EmailAddress;
 
@@ -51,14 +55,36 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
     /// ühe päeva varu mõlemalt poolt ja filtreerime täpse aja järgi koodis.
     /// „Saadetud“ on sees – sealt tulevad meie müügiarved. Mustandid mitte.
     /// </summary>
-    public static string BuildQuery(DateOnly receivedFrom, DateOnly receivedTo) =>
-        $"has:attachment filename:pdf after:{receivedFrom.AddDays(-1):yyyy/MM/dd} before:{receivedTo.AddDays(2):yyyy/MM/dd} -in:drafts";
+    public static string BuildQuery(DateOnly receivedFrom, DateOnly receivedTo, IEnumerable<string>? keywords = null)
+    {
+        var query = $"has:attachment filename:pdf after:{receivedFrom.AddDays(-1):yyyy/MM/dd} before:{receivedTo.AddDays(2):yyyy/MM/dd} -in:drafts";
+        var terms = (keywords ?? []).Select(KeywordTerm).Where(t => t.Length > 0).Distinct().ToList();
+        return terms.Count == 0 ? query : $"{query} ({string.Join(" OR ", terms)})";
+    }
+
+    /// <summary>
+    /// Üks märksõna Gmaili otsingu jaoks. Mitmesõnaline → jutumärkides fraas („tasumisele kuulub“).
+    /// Gmaili operaator (from:elektrum.ee, subject:arve) jääb nii, nagu on.
+    /// </summary>
+    public static string KeywordTerm(string keyword)
+    {
+        var k = keyword.Trim().Replace("\"", "").Replace("(", "").Replace(")", "");
+        if (k.Length == 0)
+            return "";
+        if (k.Contains(':') && !k.Contains(' '))
+            return k;
+        return k.Contains(' ') ? $"\"{k}\"" : k;
+    }
+
+    public IAsyncEnumerable<MailAttachment> GetPdfAttachmentsAsync(
+        DateOnly receivedFrom, DateOnly receivedTo, CancellationToken cancellationToken = default) =>
+        GetPdfAttachmentsAsync(receivedFrom, receivedTo, null, cancellationToken);
 
     public async IAsyncEnumerable<MailAttachment> GetPdfAttachmentsAsync(
-        DateOnly receivedFrom, DateOnly receivedTo, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        DateOnly receivedFrom, DateOnly receivedTo, IEnumerable<string>? keywords, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var request = service.Users.Messages.List("me");
-        request.Q = BuildQuery(receivedFrom, receivedTo);
+        request.Q = BuildQuery(receivedFrom, receivedTo, keywords);
         request.MaxResults = 100;
 
         do

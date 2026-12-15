@@ -7,50 +7,69 @@
 
 <PageTitle>Ülevaade – Arved</PageTitle>
 
-<h1>Ülevaade</h1>
+<header class="page-head">
+    <h1>@(companyName ?? "Ülevaade")</h1>
+</header>
 
 @if (missingKey)
 {
-    <p class="warning">Claude'i API võti on lisamata – ilma selleta arveid ei loeta. <a href="seaded">Lisa see seadetes →</a></p>
+    <p class="notice warn">Claude'i API võti on lisamata, nii et arveid ei loeta. <a href="seaded">Lisa võti seadetes</a></p>
 }
 
-<UploadBox OnUploaded="LoadAsync" />
+<div class="desk-grid">
+    <section class="intake">
+        <UploadBox OnUploaded="LoadAsync" />
+        <p class="aside">Arved on Gmailis? <a href="import">Too need sealt</a>.</p>
 
-<h2>Vajab tähelepanu</h2>
-<DocumentTable Items="open" EmptyText="Kõik on üle vaadatud. 🎉" />
+        <h2>Ootab sinu otsust</h2>
+        <DocumentTable Items="open" EmptyText="Kõik arved on üle vaadatud." />
+    </section>
 
-<h2>Kuud</h2>
-@if (months.Count == 0)
-{
-    <p class="muted">Arveid veel pole – laadi üles esimesed.</p>
-}
-else
-{
-    <ul class="months">
-        @foreach (var m in months)
+    <aside class="month-card">
+        @if (previous is not null)
         {
-            <li>
-                <a href="@($"kuu/{m.Key}")">@Period.Parse(m.Key).DisplayName</a>
-                <span class="muted">@m.Total dokumenti</span>
-                @if (m.NeedsAttention > 0)
-                {
-                    <span class="badge needsreview">@m.NeedsAttention ootab</span>
-                }
-            </li>
+            <h2><a href="@($"kuu/{previous.Period.Key}")">@previous.Period.DisplayName</a></h2>
+            <VatTotals Report="previous" />
+            @if (previous.UnconfirmedCount > 0)
+            {
+                <p class="aside warn-text">@previous.UnconfirmedCount arvet on kinnitamata, nii et need ei ole veel summas.</p>
+            }
+            <p class="aside">Käibedeklaratsiooni tähtaeg on @(previous.Period.ToInclusive.AddDays(20).ToString("d. MMMM", Et)).</p>
         }
-    </ul>
-}
+
+        @if (months.Count > 0)
+        {
+            <h3>Kuud</h3>
+            <ul class="index">
+                @foreach (var m in months)
+                {
+                    <li>
+                        <a href="@($"kuu/{m.Key}")">@Period.Parse(m.Key).DisplayName</a>
+                        <span>@m.Total</span>
+                        @if (m.NeedsAttention > 0)
+                        {
+                            <span class="stamp needsreview">@m.NeedsAttention ootab</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </aside>
+</div>
 
 @code {
+    private static readonly System.Globalization.CultureInfo Et = System.Globalization.CultureInfo.GetCultureInfo("et-EE");
+
     private IReadOnlyList<Document> open = [];
     private IReadOnlyList<MonthInfo> months = [];
+    private MonthReport? previous;
     private Timer? timer;
     private bool missingKey;
+    private string? companyName;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        // Kuni mõni dokument on lugemisel, värskenda iga 2 s (Claude vastab paari sekundiga).
         timer = new Timer(_ => InvokeAsync(async () =>
         {
             if (open.Any(d => d.Status == DocumentStatus.Processing))
@@ -66,7 +85,12 @@ else
         var orgId = await OrganizationIdAsync();
         open = await Documents.ListOpenAsync(orgId);
         months = await Documents.MonthsAsync(orgId);
+
+        var period = Period.PreviousMonth(Period.Today());
+        previous = MonthReport.Build(period, await Documents.ListAsync(orgId, period));
+
         var org = await Settings.GetAsync(orgId);
+        companyName = org?.Name;
         missingKey = org is not null && Settings.GetApiKey(org) is null;
     }
 

@@ -30,6 +30,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.VatNumber).HasMaxLength(20);
             e.Property(x => x.AnthropicApiKeyProtected).HasMaxLength(2000);
             e.Property(x => x.AnthropicApiKeyHint).HasMaxLength(10);
+            e.Property(x => x.GoogleClientSecretsProtected).HasMaxLength(4000);
+            e.Property(x => x.GoogleTokenProtected).HasMaxLength(4000);
+            e.Property(x => x.GoogleAccountEmail).HasMaxLength(320);
+            e.Property(x => x.GmailKeywords).HasMaxLength(2000);
         });
 
         builder.Entity<AppUser>()

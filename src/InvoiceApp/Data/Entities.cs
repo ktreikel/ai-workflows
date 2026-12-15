@@ -26,6 +26,18 @@ public sealed class Organization
     /// <summary>Võtme viimased 4 märki, et seadetes näidata „…AbCd“ ilma võtit lahti krüpteerimata.</summary>
     public string? AnthropicApiKeyHint { get; set; }
 
+    /// <summary>Google'i OAuth Desktop clienti JSON (kasutaja enda Google Cloudi projektist), krüpteeritult.</summary>
+    public string? GoogleClientSecretsProtected { get; set; }
+
+    /// <summary>Gmaili ligipääsuluba (refresh token), krüpteeritult. null = Gmail pole ühendatud.</summary>
+    public string? GoogleTokenProtected { get; set; }
+
+    /// <summary>Ühendatud Gmaili aadress – ainult näitamiseks.</summary>
+    public string? GoogleAccountEmail { get; set; }
+
+    /// <summary>Gmaili otsingu märksõnad, üks rea kohta. null = vaikimisi märksõnad.</summary>
+    public string? GmailKeywords { get; set; }
+
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
 }
 

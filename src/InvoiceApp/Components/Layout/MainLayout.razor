@@ -1,27 +1,35 @@
 @inherits LayoutComponentBase
 
-<header class="top">
-    <a class="brand" href="">Arved</a>
-    <AuthorizeView>
-        <Authorized>
-            <nav>
-                <a href="">Ülevaade</a>
-                <a href="@($"kuu/{Period.PreviousMonth(Period.Today()).Key}")">Eelmine kuu</a>
-                <a href="seaded">Seaded</a>
-            </nav>
-            <form action="logout" method="post" class="logout">
-                <AntiforgeryToken />
-                <span>@context.User.Identity?.Name</span>
-                <button type="submit" class="link">Logi välja</button>
-            </form>
-        </Authorized>
-    </AuthorizeView>
-</header>
+<AuthorizeView>
+    <Authorized>
+        <div class="shell">
+            <aside class="spine">
+                <a class="wordmark" href="">Arved</a>
+                <nav aria-label="Peamenüü">
+                    <NavLink href="" Match="NavLinkMatch.All">Ülevaade</NavLink>
+                    <NavLink href="import">Too Gmailist</NavLink>
+                    <NavLink href="@($"kuu/{Period.PreviousMonth(Period.Today()).Key}")">@Period.PreviousMonth(Period.Today()).DisplayName</NavLink>
+                    <NavLink href="@($"kuu/{Period.Today():yyyy-MM}")">@Period.Month(Period.Today().Year, Period.Today().Month).DisplayName</NavLink>
+                    <NavLink href="seaded">Seaded</NavLink>
+                </nav>
+                <form action="logout" method="post" class="who">
+                    <AntiforgeryToken />
+                    <span>@context.User.Identity?.Name</span>
+                    <button type="submit" class="link">Logi välja</button>
+                </form>
+            </aside>
+            <main class="desk">
+                @Body
+            </main>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <main class="desk alone">
+            @Body
+        </main>
+    </NotAuthorized>
+</AuthorizeView>
 
-<main>
-    @Body
-</main>
-
-<div id="blazor-error-ui">
-    Tekkis viga. <a href="" class="reload">Laadi uuesti</a>
+<div id="blazor-error-ui" role="alert">
+    Ühendus programmiga katkes. <a href="" class="reload">Laadi leht uuesti</a>
 </div>

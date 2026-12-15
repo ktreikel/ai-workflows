@@ -1,0 +1,300 @@
+@page "/import"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@using System.Globalization
+@using InvoiceCollector.Gmail
+@inject GoogleConnection Google
+@inject OrganizationSettings Settings
+@inject DocumentService Documents
+@inject NavigationManager Navigation
+
+<PageTitle>Gmailist – Arved</PageTitle>
+
+<header class="page-head">
+    <h1>Too arved Gmailist</h1>
+    <p class="lede">Vali ajavahemik ja märksõnad. Programm otsib PDF-manusega kirjad nii sisendkaustast kui ka saadetud kirjadest ja näitab need enne importimist sulle üle vaatamiseks.</p>
+</header>
+
+@if (Viga is not null)
+{
+    <p class="notice bad">@Viga</p>
+}
+
+@if (org is null)
+{
+    <p class="muted">Laen…</p>
+}
+else if (org.GoogleClientSecretsProtected is null)
+{
+    <section class="sheet">
+        <h2>Ühenda oma Gmail</h2>
+        <p>Gmaili lugemiseks on vaja sinu enda Google'i võtmefaili. Selle loomine võtab umbes 5 minutit ja teha tuleb seda ainult üks kord:</p>
+        <ol class="steps">
+            <li>Ava <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a> ja loo uus projekt (nimi näiteks „Arved“).</li>
+            <li>Otsi <b>Gmail API</b> ja vajuta <b>Enable</b>.</li>
+            <li>Ava <b>Google Auth Platform</b>. Vali tüübiks <b>External</b> ja lisa jaotises <b>Audience → Test users</b> oma Gmaili aadress.</li>
+            <li>Vali <b>Clients → Create client → Desktop app</b> ja vajuta <b>Download JSON</b>.</li>
+            <li>Lae see fail siia:</li>
+        </ol>
+        <label class="file-pick">
+            <InputFile OnChange="UploadClientAsync" accept=".json,application/json" />
+            <span>Vali fail client_secret_….json</span>
+        </label>
+        <p class="muted small">Fail salvestatakse sinu arvutisse krüpteeritult. Programm küsib Gmailist ainult lugemisõigust. Kirju see saata, muuta ega kustutada ei saa.</p>
+    </section>
+}
+else if (org.GoogleAccountEmail is null)
+{
+    <section class="sheet">
+        <h2>Ühenda oma Gmail</h2>
+        <p>Võtmefail on olemas. Logi nüüd Google'isse sisse ja luba programmil kirju lugeda.</p>
+        <p class="muted small">Google näitab hoiatust „Google hasn't verified this app“. See on ootuspärane, sest tegemist on sinu enda rakendusega. Vali <b>Continue</b>.</p>
+        <div class="actions">
+            @* Täielik lehe laadimine: /google/connect on serveri otspunkt, mis suunab Google'isse *@
+            <button type="button" class="btn primary" @onclick='() => Navigation.NavigateTo("google/connect", forceLoad: true)'>Ühenda Gmail</button>
+            <button type="button" class="btn quiet" @onclick="ForgetClientAsync">Vaheta võtmefaili</button>
+        </div>
+    </section>
+}
+else
+{
+    <section class="sheet search">
+        <div class="connected">
+            <span>Ühendatud: <b>@org.GoogleAccountEmail</b></span>
+            <button type="button" class="btn quiet small" @onclick="DisconnectAsync">Katkesta ühendus</button>
+        </div>
+
+        <div class="range">
+            <div class="presets" role="group" aria-label="Kiirvalik">
+                <button type="button" class="chip @(IsPreset(PreviousMonth) ? "on" : "")" @onclick="() => SetRange(PreviousMonth)">Eelmine kuu</button>
+                <button type="button" class="chip @(IsPreset(ThisMonth) ? "on" : "")" @onclick="() => SetRange(ThisMonth)">See kuu</button>
+                <button type="button" class="chip @(IsPreset(LastQuarter) ? "on" : "")" @onclick="() => SetRange(LastQuarter)">Viimased 3 kuud</button>
+            </div>
+            <label>Alates <input type="date" @bind="from" max="@to.ToString("yyyy-MM-dd")" /></label>
+            <label>Kuni <input type="date" @bind="to" min="@from.ToString("yyyy-MM-dd")" max="@Today.ToString("yyyy-MM-dd")" /></label>
+        </div>
+
+        <div class="keywords">
+            <span class="field-name">Märksõnad</span>
+            <p class="muted small">Leitakse kirjad, mille teemas, sisus või failinimes on vähemalt üks neist. Võid kasutada ka Gmaili otsingu operaatoreid, nt <code>from:elektrum.ee</code>. Kui märksõnu pole, tulevad kõik PDF-manustega kirjad.</p>
+            <ul class="chips">
+                @foreach (var k in keywords)
+                {
+                    <li class="chip on">@k <button type="button" aria-label="@($"Eemalda {k}")" @onclick="() => RemoveKeywordAsync(k)">×</button></li>
+                }
+            </ul>
+            <form class="add-keyword" @onsubmit="AddKeywordAsync">
+                <input @bind="newKeyword" @bind:event="oninput" placeholder="Lisa märksõna, nt „tasumisele kuulub“" maxlength="100" />
+                <button type="submit" class="btn" disabled="@string.IsNullOrWhiteSpace(newKeyword)">Lisa</button>
+            </form>
+            <p class="muted small">Gmaili otsing: <code>@GmailClient.BuildQuery(from, to, keywords)</code></p>
+        </div>
+
+        <div class="actions">
+            <button type="button" class="btn primary" @onclick="SearchAsync" disabled="@busy">@(busy ? $"Otsin… ({found.Count})" : "Otsi kirjad")</button>
+        </div>
+    </section>
+
+    @if (searched)
+    {
+        <section class="results">
+            @if (found.Count == 0)
+            {
+                <p class="empty">Sellel perioodil nende märksõnadega PDF-manusega kirju ei leitud. Proovi pikemat perioodi või vähem märksõnu.</p>
+            }
+            else
+            {
+                <div class="results-head">
+                    <h2>Leitud @found.Count PDF-i</h2>
+                    <div class="actions">
+                        <button type="button" class="btn quiet small" @onclick="() => SelectAll(true)">Vali kõik uued</button>
+                        <button type="button" class="btn quiet small" @onclick="() => SelectAll(false)">Tühista valik</button>
+                        <button type="button" class="btn primary" @onclick="ImportAsync" disabled="@(busy || SelectedCount == 0)">Impordi valitud (@SelectedCount)</button>
+                    </div>
+                </div>
+                <table class="ledger">
+                    <thead><tr><th></th><th>Saabus</th><th>Saatja</th><th>Teema</th><th>Fail</th></tr></thead>
+                    <tbody>
+                        @foreach (var f in found)
+                        {
+                            <tr class="@(f.Exists ? "done" : "")">
+                                <td>
+                                    @if (f.Exists)
+                                    {
+                                        <span class="stamp confirmed" title="See fail on juba imporditud">olemas</span>
+                                    }
+                                    else
+                                    {
+                                        <input type="checkbox" @bind="f.Selected" aria-label="@($"Vali {f.Attachment.FileName}")" />
+                                    }
+                                </td>
+                                <td class="nowrap">@Period.ToTallinnDate(f.Attachment.Received).ToString("dd.MM.yyyy")</td>
+                                <td>@ShortSender(f.Attachment.From)</td>
+                                <td>@f.Attachment.Subject</td>
+                                <td>@f.Attachment.FileName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            @if (importMessage is not null)
+            {
+                <p class="notice good">@importMessage <a href="">Vaata ülevaadet</a></p>
+            }
+        </section>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery] private string? Viga { get; set; }
+
+    private const int MaxResults = 200;
+    private static DateOnly Today => Period.Today();
+    private static (DateOnly, DateOnly) PreviousMonth { get { var p = Period.PreviousMonth(Today); return (p.From, p.ToInclusive); } }
+    private static (DateOnly, DateOnly) ThisMonth => (new DateOnly(Today.Year, Today.Month, 1), Today);
+    private static (DateOnly, DateOnly) LastQuarter => (new DateOnly(Today.Year, Today.Month, 1).AddMonths(-3), Today);
+
+    private Organization? org;
+    private DateOnly from, to;
+    private List<string> keywords = [];
+    private string? newKeyword;
+    private bool busy, searched;
+    private List<Found> found = [];
+    private string? importMessage;
+
+    private int SelectedCount => found.Count(f => f.Selected && !f.Exists);
+
+    protected override async Task OnInitializedAsync()
+    {
+        (from, to) = PreviousMonth;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        org = await Settings.GetAsync(orgId);
+        keywords = (await Google.GetKeywordsAsync(orgId)).ToList();
+    }
+
+    private bool IsPreset((DateOnly From, DateOnly To) range) => from == range.From && to == range.To;
+    private void SetRange((DateOnly From, DateOnly To) range) => (from, to) = range;
+
+    private async Task UploadClientAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 20_000));
+            await Google.SaveClientSecretsAsync(await OrganizationIdAsync(), await reader.ReadToEndAsync());
+            Viga = null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            Viga = ex.Message;
+        }
+        await LoadAsync();
+    }
+
+    private async Task ForgetClientAsync() { await Google.DisconnectAsync(await OrganizationIdAsync(), forgetClient: true); await LoadAsync(); }
+    private async Task DisconnectAsync() { await Google.DisconnectAsync(await OrganizationIdAsync()); found = []; searched = false; await LoadAsync(); }
+
+    private async Task AddKeywordAsync()
+    {
+        var k = newKeyword?.Trim();
+        if (string.IsNullOrEmpty(k) || keywords.Contains(k, StringComparer.OrdinalIgnoreCase))
+            return;
+        keywords.Add(k);
+        newKeyword = null;
+        await Google.SaveKeywordsAsync(await OrganizationIdAsync(), keywords);
+    }
+
+    private async Task RemoveKeywordAsync(string k)
+    {
+        keywords.Remove(k);
+        await Google.SaveKeywordsAsync(await OrganizationIdAsync(), keywords);
+    }
+
+    private async Task SearchAsync()
+    {
+        busy = true;
+        searched = true;
+        found = [];
+        importMessage = null;
+        Viga = null;
+        try
+        {
+            var orgId = await OrganizationIdAsync();
+            var gmail = await Google.GetClientAsync(orgId) ?? throw new InvalidOperationException("Gmail pole ühendatud.");
+            await foreach (var a in gmail.GetPdfAttachmentsAsync(from, to, keywords))
+            {
+                found.Add(new Found(a, DocumentService.Hash(a.Data)));
+                if (found.Count % 5 == 0)
+                    StateHasChanged();   // näita edenemist
+                if (found.Count >= MaxResults)
+                {
+                    Viga = $"Näitan esimest {MaxResults} PDF-i – kitsenda perioodi või märksõnu.";
+                    break;
+                }
+            }
+
+            var existing = await Documents.ExistingHashesAsync(orgId, found.Select(f => f.Hash));
+            foreach (var f in found)
+            {
+                f.Exists = existing.Contains(f.Hash);
+                f.Selected = !f.Exists;
+            }
+            found = found.OrderBy(f => f.Attachment.Received).ToList();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Viga = $"Gmaili otsing ebaõnnestus: {ex.Message}. Kui ühendus on aegunud, katkesta ühendus ja ühenda uuesti.";
+        }
+        busy = false;
+    }
+
+    private void SelectAll(bool on)
+    {
+        foreach (var f in found.Where(f => !f.Exists))
+            f.Selected = on;
+    }
+
+    private async Task ImportAsync()
+    {
+        busy = true;
+        var orgId = await OrganizationIdAsync();
+        var imported = 0;
+        foreach (var f in found.Where(f => f.Selected && !f.Exists))
+        {
+            try
+            {
+                var result = await Documents.UploadAsync(orgId, f.Attachment.FileName, f.Attachment.Data, DocumentSource.Gmail,
+                    f.Attachment.Received, f.Attachment.MessageId);
+                f.Exists = true;
+                f.Selected = false;
+                if (!result.Duplicate)
+                    imported++;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Viga = $"{f.Attachment.FileName}: {ex.Message}";
+            }
+        }
+        importMessage = $"Imporditud {imported} arvet. Claude loeb need läbi, misjärel saad need üle vaadata.";
+        busy = false;
+    }
+
+    private static string ShortSender(string from)
+    {
+        // "Elektrum Eesti <arved@elektrum.ee>" → "Elektrum Eesti"
+        var lt = from.IndexOf('<');
+        return lt > 0 ? from[..lt].Trim().Trim('"') : from;
+    }
+
+    private sealed class Found(MailAttachment attachment, string hash)
+    {
+        public MailAttachment Attachment { get; } = attachment;
+        public string Hash { get; } = hash;
+        public bool Exists { get; set; }
+        public bool Selected { get; set; }
+    }
+}

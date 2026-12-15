@@ -1,4 +1,4 @@
-<span class="badge @Status.ToString().ToLowerInvariant()">@Label</span>
+<span class="stamp @Status.ToString().ToLowerInvariant()">@Label</span>
 
 @code {
     [Parameter, EditorRequired] public DocumentStatus Status { get; set; }
@@ -8,7 +8,7 @@
         DocumentStatus.Processing => "Loen…",
         DocumentStatus.NeedsReview => "Vaata üle",
         DocumentStatus.Confirmed => "Kinnitatud",
-        DocumentStatus.Rejected => "Kõrvale jäetud",
+        DocumentStatus.Rejected => "Kõrval",
         DocumentStatus.Failed => "Viga",
         _ => Status.ToString(),
     };

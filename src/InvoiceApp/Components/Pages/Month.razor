@@ -9,66 +9,58 @@
 
 @if (period is null)
 {
-    <h1>Vigane kuu</h1>
-    <p>Kuu peab olema kujul YYYY-MM, nt <a href="kuu/2026-11">2026-11</a>.</p>
+    <h1>Sellist kuud ei leitud</h1>
+    <p class="empty">Aadressis peab kuu olema kujul aasta-kuu, näiteks <a href="kuu/2026-11">kuu/2026-11</a>.</p>
 }
 else
 {
-    <div class="month-nav">
-        <a href="@($"kuu/{Shift(-1).Key}")">← @Shift(-1).DisplayName</a>
+    <header class="page-head month-nav">
+        <a class="step" href="@($"kuu/{Shift(-1).Key}")" aria-label="@($"Eelmine: {Shift(-1).DisplayName}")">‹</a>
         <h1>@period.DisplayName</h1>
-        <a href="@($"kuu/{Shift(1).Key}")">@Shift(1).DisplayName →</a>
-    </div>
+        <a class="step" href="@($"kuu/{Shift(1).Key}")" aria-label="@($"Järgmine: {Shift(1).DisplayName}")">›</a>
+    </header>
 
-    <UploadBox OnUploaded="LoadAsync" />
+    <div class="desk-grid">
+        <section class="intake">
+            <UploadBox OnUploaded="LoadAsync" />
 
-    @if (report is not null)
-    {
-        <section class="summary">
-            <h2>Käibemaks (kinnitatud arvetest)</h2>
+            @{ var buys = documents.Where(d => d.Direction == InvoiceDirection.Purchase).ToList(); var sales = documents.Where(d => d.Direction == InvoiceDirection.Sale).ToList(); }
+            <h2>Ostuarved <span class="count">@buys.Count</span></h2>
+            <DocumentTable Items="buys" EmptyText="Ostuarveid pole. Lohista need ülal olevasse kasti või too Gmailist." />
 
-            @if (report.UnconfirmedCount > 0)
-            {
-                <p class="warning">@report.UnconfirmedCount dokumenti on kinnitamata – need ei ole kokkuvõttes.</p>
-            }
-            @if (report.NonEurCount > 0)
-            {
-                <p class="warning">@report.NonEurCount arvet on muus valuutas kui EUR – need ei ole KMD hinnangus, teisenda eurodeks.</p>
-            }
+            <h2>Müügiarved <span class="count">@sales.Count</span></h2>
+            <DocumentTable Items="sales" EmptyText="Müügiarveid pole." />
+        </section>
 
-            <dl class="kmd">
-                <dt>Müügi käibemaks</dt><dd>@Money(report.OutputVat)</dd>
-                <dt>Pöördmaksustatav KM (juurde)</dt><dd>@Money(report.ReverseChargeVat)</dd>
-                <dt>Sisendkäibemaks (maha)</dt><dd>@("−" + Money(report.InputVat))</dd>
-                <dt class="total">@(report.Payable >= 0 ? "Tasuda (hinnang)" : "Enammakse (hinnang)")</dt>
-                <dd class="total">@Money(Math.Abs(report.Payable))</dd>
-            </dl>
+        @if (report is not null)
+        {
+            <aside class="month-card">
+                <h2>Käibemaks</h2>
+                <VatTotals Report="report" />
+                @if (report.UnconfirmedCount > 0)
+                {
+                    <p class="aside warn-text">@report.UnconfirmedCount arvet on kinnitamata, nii et need ei ole veel summas.</p>
+                }
+                @if (report.NonEurCount > 0)
+                {
+                    <p class="aside warn-text">@report.NonEurCount arvet on muus valuutas kui euro. Need tuleb enne eurodesse arvestada, seepärast ei ole need summas.</p>
+                }
 
-            @if (report.Summary.Count > 0)
-            {
-                <table class="docs">
-                    <thead><tr><th>Käsitlus</th><th class="num">Arveid</th><th class="num">Ilma KM-ta</th><th class="num">Müügi KM</th><th class="num">Sisend-KM</th><th class="num">Pöörd-KM</th><th></th></tr></thead>
-                    <tbody>
+                @if (report.Summary.Count > 0)
+                {
+                    <h3>Käsitluse kaupa</h3>
+                    <ul class="index">
                         @foreach (var s in report.Summary)
                         {
-                            <tr>
-                                <td>@VatClassifier.Label(s.Treatment)</td><td class="num">@s.Count</td>
-                                <td class="num">@Money(s.Net)</td><td class="num">@Money(s.OutputVat)</td>
-                                <td class="num">@Money(s.InputVat)</td><td class="num">@Money(s.ReverseChargeVat)</td><td>@s.Currency</td>
-                            </tr>
+                            <li><span>@VatClassifier.Label(s.Treatment)</span><span>@s.Count</span></li>
                         }
-                    </tbody>
-                </table>
-                <p><a class="button" href="@($"api/months/{period.Key}/csv")" download>Laadi alla CSV (Excel)</a></p>
-            }
-            <p class="muted">Hinnang põhineb lihtsustatud reeglitel. KMD esitamise eest vastutab ettevõte.</p>
-        </section>
-    }
-
-    <h2>Arved</h2>
-    <DocumentTable Items="documents" EmptyText="Selles kuus arveid pole." />
-
-    <p class="muted">Gmaili import nupuga tuleb järgmises versioonis.</p>
+                    </ul>
+                    <a class="btn" href="@($"api/months/{period.Key}/csv")" download>Laadi alla CSV raamatupidajale</a>
+                }
+                <p class="aside">Hinnang põhineb lihtsustatud reeglitel. Deklaratsiooni õigsuse eest vastutab ettevõte.</p>
+            </aside>
+        }
+    </div>
 }
 
 @code {
@@ -110,8 +102,6 @@ else
         var d = period!.From.AddMonths(months);
         return Period.Month(d.Year, d.Month);
     }
-
-    private static string Money(decimal value) => value.ToString("N2", Et) + " €";
 
     public void Dispose() => timer?.Dispose();
 }

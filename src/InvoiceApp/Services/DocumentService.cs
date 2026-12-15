@@ -27,7 +27,7 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
         if (!IsPdf(data))
             throw new InvalidOperationException("See ei ole PDF-fail.");
 
-        var hash = Convert.ToHexStringLower(SHA256.HashData(data));
+        var hash = Hash(data);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
         var existing = await db.Documents.FirstOrDefaultAsync(d => d.OrganizationId == organizationId && d.Sha256 == hash, ct);
@@ -59,6 +59,20 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
         await queue.EnqueueAsync(doc.Id, ct);
         return new UploadResult(doc, Duplicate: false);
     }
+
+    /// <summary>Millised failid (SHA-256 järgi) on juba olemas – impordi eelvaates „juba imporditud“.</summary>
+    public async Task<HashSet<string>> ExistingHashesAsync(Guid organizationId, IEnumerable<string> hashes, CancellationToken ct = default)
+    {
+        var list = hashes.Distinct().ToList();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var found = await db.Documents.AsNoTracking()
+            .Where(d => d.OrganizationId == organizationId && list.Contains(d.Sha256))
+            .Select(d => d.Sha256)
+            .ToListAsync(ct);
+        return found.ToHashSet();
+    }
+
+    public static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
     public async Task<Document?> GetAsync(Guid organizationId, Guid id, CancellationToken ct = default)
     {

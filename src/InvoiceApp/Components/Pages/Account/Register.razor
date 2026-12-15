@@ -10,11 +10,12 @@
 <PageTitle>Registreeri – Arved</PageTitle>
 
 <section class="auth">
+    <p class="wordmark dark">Arved</p>
     <h1>Registreeri ettevõte</h1>
 
     @foreach (var e in errors)
     {
-        <p class="error">@e</p>
+        <p class="notice bad">@e</p>
     }
 
     <EditForm Model="Input" method="post" OnValidSubmit="RegisterAsync" FormName="register">
@@ -27,10 +28,10 @@
         <ValidationMessage For="() => Input.Email" />
         <label>Parool (vähemalt 10 märki) <InputText type="password" @bind-Value="Input.Password" autocomplete="new-password" /></label>
         <ValidationMessage For="() => Input.Password" />
-        <button type="submit" class="primary">Loo konto</button>
+        <button type="submit" class="btn primary wide">Loo konto</button>
     </EditForm>
 
-    <p>Konto olemas? <a href="login">Logi sisse</a></p>
+    <p class="aside">Konto on olemas? <a href="login">Logi sisse</a></p>
 </section>
 
 @code {

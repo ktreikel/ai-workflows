@@ -66,6 +66,7 @@ builder.Services.AddSingleton<DocumentService>();
 builder.Services.AddSingleton<DocumentProcessor>();
 builder.Services.AddSingleton<OrganizationSettings>();
 builder.Services.AddSingleton<IExtractorFactory, ClaudeExtractorFactory>();
+builder.Services.AddSingleton<GoogleConnection>();
 builder.Services.AddHostedService<ExtractionWorker>();
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -87,6 +88,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapAccountEndpoints();
 app.MapFileEndpoints();
+app.MapGoogleEndpoints();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 if (app.Configuration.GetValue("Arved:OpenBrowser", false))

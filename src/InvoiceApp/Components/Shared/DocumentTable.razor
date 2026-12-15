@@ -2,32 +2,33 @@
 
 @if (Items.Count == 0)
 {
-    <p class="muted">@EmptyText</p>
+    <p class="empty">@EmptyText</p>
 }
 else
 {
-    <table class="docs">
+    <table class="ledger">
         <thead>
-            <tr><th></th><th>Liik</th><th>Kuupäev</th><th>Pool</th><th>Arve nr</th><th class="num">Kokku</th><th>Käibemaks</th><th>Fail</th></tr>
+            <tr><th class="mark"></th><th>Kuupäev</th><th>Pool</th><th>Arve nr</th><th class="num">Summa</th><th>Käibemaks</th></tr>
         </thead>
         <tbody>
             @foreach (var d in Items)
             {
                 var vat = d.Status is DocumentStatus.Processing or DocumentStatus.Failed ? null : d.Vat();
-                <tr class="@(vat?.NeedsAttention == true ? "attention" : "")">
-                    <td><StatusBadge Status="d.Status" /></td>
-                    <td>@(d.Direction == InvoiceDirection.Sale ? "Müük" : "Ost")</td>
-                    <td>@(d.Data.InvoiceDate?.ToString("dd.MM.yyyy"))</td>
-                    <td>@d.Counterparty()</td>
+                <tr class="@(vat?.NeedsAttention == true ? "flag" : "")">
+                    <td class="mark"><StatusBadge Status="d.Status" /></td>
+                    <td class="nowrap">@(d.Data.InvoiceDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                    <td>
+                        <a href="@($"dokument/{d.Id}")">@(d.Counterparty() ?? d.FileName)</a>
+                        <span class="dir @(d.Direction == InvoiceDirection.Sale ? "sale" : "buy")">@(d.Direction == InvoiceDirection.Sale ? "müük" : "ost")</span>
+                        @if (!string.IsNullOrEmpty(d.StatusReason) && d.Status is not DocumentStatus.Confirmed)
+                        {
+                            <span class="why">@d.StatusReason</span>
+                        }
+                    </td>
                     <td>@d.Data.InvoiceNumber</td>
-                    <td class="num">@(d.Data.TotalAmount?.ToString("N2", Et)) @d.Data.Currency</td>
-                    <td>@(vat is null ? "" : VatClassifier.Label(vat.Treatment))</td>
-                    <td><a href="@($"dokument/{d.Id}")">@d.FileName</a></td>
+                    <td class="num">@(d.Data.TotalAmount?.ToString("N2", Et)) <small>@d.Data.Currency</small></td>
+                    <td class="vat">@(vat is null ? "" : VatClassifier.Label(vat.Treatment))</td>
                 </tr>
-                @if (!string.IsNullOrEmpty(d.StatusReason) && d.Status != DocumentStatus.Confirmed)
-                {
-                    <tr class="reason"><td></td><td colspan="7">← @d.StatusReason</td></tr>
-                }
             }
         </tbody>
     </table>

@@ -8,11 +8,12 @@
 <PageTitle>Logi sisse – Arved</PageTitle>
 
 <section class="auth">
+    <p class="wordmark dark">Arved</p>
     <h1>Logi sisse</h1>
 
     @if (error is not null)
     {
-        <p class="error">@error</p>
+        <p class="notice bad">@error</p>
     }
 
     <EditForm Model="Input" method="post" OnValidSubmit="LoginAsync" FormName="login">
@@ -21,10 +22,10 @@
         <ValidationMessage For="() => Input.Email" />
         <label>Parool <InputText type="password" @bind-Value="Input.Password" autocomplete="current-password" /></label>
         <ValidationMessage For="() => Input.Password" />
-        <button type="submit" class="primary">Logi sisse</button>
+        <button type="submit" class="btn primary wide">Logi sisse</button>
     </EditForm>
 
-    <p>Pole kontot? <a href="register">Registreeri ettevõte</a></p>
+    <p class="aside">Esimest korda? <a href="register">Registreeri oma ettevõte</a>. Kõik andmed jäävad sinu arvutisse.</p>
 </section>
 
 @code {

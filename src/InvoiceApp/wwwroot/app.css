@@ -1,81 +1,255 @@
-:root {
-  --ink: #1d232b; --muted: #6b7480; --line: #e3e6ea; --bg: #f7f8fa;
-  --accent: #1f6feb; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+/* ─────────────────────────────────────────────────────────────────────────────
+   Arved – kujundus „pearaamat“: rohelise köitega raamat, joonitud leht,
+   punane veerisejoon, summad topeltjoonega, olekud templitena.
+   Üks julge element: pearaamatu tabel. Ülejäänu on vaikne.
+   ───────────────────────────────────────────────────────────────────────── */
+
+@font-face {
+  font-family: "Bricolage";
+  src: url(fonts/bricolage-grotesque-latin-standard-normal.woff2) format("woff2-variations");
+  font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+@font-face {
+  font-family: "Bricolage";
+  src: url(fonts/bricolage-grotesque-latin-ext-standard-normal.woff2) format("woff2-variations");
+  font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #eef3ef;        /* laud, millel raamat lebab */
+  --sheet: #fdfefd;        /* lehekülg */
+  --rule: #d3e2d9;         /* pearaamatu joon */
+  --rule-strong: #a9c3b4;
+  --margin: #c2412f;       /* punane veerisejoon */
+  --ink: #18262d;          /* tint */
+  --ink-soft: #586a71;
+  --binding: #1d4f3f;      /* köide */
+  --binding-deep: #143a2e;
+  --carbon: #2c4a9a;       /* koopiapaberi sinine: lingid, müük */
+  --amber: #9a5d0a;        /* vaata üle */
+  --ok: #2f6b3a;
+
+  --font: "Bricolage", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); }
-main { max-width: 1200px; margin: 0 auto; padding: 24px; }
-a { color: var(--accent); }
-h1 { font-size: 1.6rem; margin: 0 0 16px; }
-h2 { font-size: 1.15rem; margin: 32px 0 12px; }
-h3 { font-size: .95rem; margin: 16px 0 6px; color: var(--muted); }
+html { font-size: 16px; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--font); font-weight: 420; line-height: 1.5;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+a { color: var(--carbon); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--carbon); outline-offset: 2px; border-radius: 2px; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .86em; background: #e3ece6; padding: 1px 5px; border-radius: 3px; word-break: break-word; }
 
-header.top { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); }
-header.top .brand { font-weight: 700; font-size: 1.2rem; text-decoration: none; color: var(--ink); }
-header.top nav { display: flex; gap: 16px; flex: 1; }
-header.top .logout { display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: .9rem; }
-button.link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+/* ── Tüpograafia ──────────────────────────────────────────────────────────── */
+h1, h2, h3 { font-stretch: 82%; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+h1 { font-size: clamp(2rem, 3.4vw, 2.75rem); font-weight: 760; }
+h2 { font-size: 1.35rem; font-weight: 700; margin: 2.25rem 0 .75rem; }
+h3 { font-size: 1.02rem; font-weight: 680; margin: 1.75rem 0 .5rem; }
+h2 a, h1 a { color: inherit; text-decoration: none; }
+.lede { color: var(--ink-soft); max-width: 62ch; margin: .5rem 0 0; }
+.muted, .aside { color: var(--ink-soft); }
+.aside { font-size: .92rem; margin: .75rem 0; }
+.small { font-size: .86rem; }
+.nowrap { white-space: nowrap; }
+.good-text { color: var(--ok); } .bad-text { color: var(--margin); } .warn-text { color: var(--amber); }
+.count { font-weight: 450; color: var(--ink-soft); font-size: .9em; margin-left: .35rem; }
 
-button, .button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; text-decoration: none; color: var(--ink); display: inline-block; }
-button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.danger { color: var(--bad); }
-button:disabled { opacity: .5; cursor: default; }
+/* ── Raam: köide vasakul, leht paremal ───────────────────────────────────── */
+.shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+.spine {
+  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2rem;
+  padding: 1.75rem 1.25rem; background: var(--binding); color: #dfeae4;
+  box-shadow: inset -10px 0 0 -8px var(--binding-deep);     /* köite serv */
+}
+.spine::after {                                              /* õmblus */
+  content: ""; position: absolute; top: 0; bottom: 0; right: 14px;
+  border-right: 2px dashed rgba(223, 234, 228, .22);
+}
+.wordmark { font-size: 2.1rem; font-weight: 800; font-stretch: 75%; letter-spacing: -.02em; color: #fff; text-decoration: none; line-height: 1; }
+.wordmark.dark { color: var(--binding); margin: 0 0 1.5rem; }
+.spine nav { display: flex; flex-direction: column; gap: .15rem; }
+.spine nav a { color: #dfeae4; text-decoration: none; padding: .45rem .7rem; border-radius: 4px; font-weight: 520; }
+.spine nav a:first-letter { text-transform: uppercase; }
+.spine nav a:hover { background: rgba(255,255,255,.07); }
+.spine nav a.active { background: var(--sheet); color: var(--binding); font-weight: 680; }
+.who { margin-top: auto; display: grid; gap: .25rem; font-size: .85rem; color: #b9cdc2; word-break: break-all; }
+.who .link { color: #fff; justify-self: start; }
 
-.muted { color: var(--muted); }
-.ok { color: var(--ok); }
-.error { color: var(--bad); }
-.warning { color: var(--warn); background: #fff8c5; padding: 8px 12px; border-radius: 6px; }
+.desk { padding: 2.5rem clamp(1.25rem, 4vw, 3.5rem) 4rem; max-width: 1320px; }
+.desk.alone { margin: 0 auto; max-width: 480px; }
+.page-head { margin-bottom: 1.75rem; }
+.back { font-size: .92rem; text-decoration: none; }
+.back::before { content: "‹ "; }
 
-.auth { max-width: 380px; margin: 48px auto; background: #fff; padding: 24px; border-radius: 10px; border: 1px solid var(--line); }
-.auth label, .invoice-form label { display: block; margin: 10px 0; font-size: .9rem; color: var(--muted); }
-input, select, textarea { display: block; width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; margin-top: 4px; color: var(--ink); background: #fff; }
-input[type=checkbox] { display: inline; width: auto; margin-right: 6px; }
-.validation-message { color: var(--bad); font-size: .85rem; }
+.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2.5rem; align-items: start; }
+.desk-grid > .intake > h2:first-of-type { margin-top: 2rem; }
 
-.upload .dropzone { display: block; position: relative; border: 2px dashed #b8c0cc; border-radius: 10px; padding: 28px; text-align: center; background: #fff; cursor: pointer; }
-.upload .dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
-.upload p { margin: 4px 0; font-size: .9rem; }
+/* ── Nupud ───────────────────────────────────────────────────────────────── */
+.btn, button.link {
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .4rem;
+}
+.btn { padding: .55rem 1rem; border-radius: 4px; border: 1.5px solid var(--ink); background: var(--sheet); color: var(--ink); }
+.btn:hover { background: #f0f5f2; }
+.btn.primary { background: var(--binding); border-color: var(--binding); color: #fff; }
+.btn.primary:hover { background: var(--binding-deep); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--ink-soft); padding-inline: .6rem; }
+.btn.quiet:hover { color: var(--ink); background: #e5eee8; }
+.btn.bad { color: var(--margin); }
+.btn.small { padding: .3rem .6rem; font-size: .88rem; }
+.btn.wide { width: 100%; justify-content: center; margin-top: .75rem; }
+.btn:disabled { opacity: .45; cursor: default; }
+button.link { background: none; border: none; padding: 0; color: var(--carbon); }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 
-table.docs { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: .9rem; }
-table.docs th, table.docs td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-table.docs th { background: #f0f2f5; font-weight: 600; }
-table.docs .num { text-align: right; white-space: nowrap; }
-table.docs tr.attention td { background: #fff8e6; }
-table.docs tr.reason td { color: var(--muted); font-size: .8rem; padding-top: 0; border-top: none; }
+/* ── Teated ──────────────────────────────────────────────────────────────── */
+.notice { padding: .75rem 1rem; border-left: 4px solid; background: var(--sheet); margin: 0 0 1.25rem; max-width: 72ch; }
+.notice.warn { border-color: var(--amber); }
+.notice.bad { border-color: var(--margin); }
+.notice.good { border-color: var(--ok); }
+.empty { color: var(--ink-soft); padding: 1.25rem 0; margin: 0; border-top: 1px solid var(--rule); }
 
-.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .75rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }
-.badge.processing { background: #ddf4ff; color: #0969da; }
-.badge.needsreview { background: #fff8c5; color: var(--warn); }
-.badge.confirmed { background: #dafbe1; color: var(--ok); }
-.badge.rejected { background: #eaeef2; color: var(--muted); }
-.badge.failed { background: #ffebe9; color: var(--bad); }
+/* ── Lehed (paneelid) ────────────────────────────────────────────────────── */
+.sheet { background: var(--sheet); border: 1px solid var(--rule); padding: 1.5rem 1.75rem; margin-bottom: 1.5rem; max-width: 760px; }
+.sheet h2 { margin-top: 0; }
+.steps { padding-left: 1.25rem; } .steps li { margin: .35rem 0; }
 
-ul.months { list-style: none; padding: 0; }
-ul.months li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* ── Vormid ──────────────────────────────────────────────────────────────── */
+label { display: block; margin: .8rem 0; font-size: .88rem; font-weight: 560; color: var(--ink-soft); }
+input, select, textarea {
+  display: block; width: 100%; margin-top: .3rem; font: inherit; font-weight: 450; color: var(--ink);
+  padding: .5rem .6rem; background: #fff; border: 1.5px solid var(--rule-strong); border-radius: 3px;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--binding); outline: none; box-shadow: 0 0 0 3px rgba(29,79,63,.15); }
+input[type=checkbox] { display: inline-block; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--binding); }
+input[type=date] { width: auto; }
+.validation-message { color: var(--margin); font-size: .85rem; }
+.inline-form, .add-keyword { display: flex; gap: .5rem; align-items: stretch; }
+.inline-form input, .add-keyword input { margin-top: 0; }
+.field-name { font-weight: 650; display: block; margin-top: 1rem; }
 
-.month-nav { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.summary { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-top: 24px; }
-dl.kmd { display: grid; grid-template-columns: max-content max-content; gap: 6px 24px; }
-dl.kmd dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-dl.kmd .total { font-weight: 700; border-top: 1px solid var(--line); padding-top: 6px; }
+/* ── Üleslaadimine: perforeeritud serv ───────────────────────────────────── */
+.drop {
+  position: relative; display: flex; gap: 1.25rem; align-items: center; padding: 1.4rem 1.5rem;
+  background: var(--sheet); border: 2px dashed var(--rule-strong); border-radius: 4px; cursor: pointer;
+}
+.drop:hover, .drop:focus-within { border-color: var(--binding); background: #f6faf7; }
+.drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; width: 100%; }
+.drop-icon { width: 34px; flex: none; color: var(--binding); }
+.drop strong { display: block; font-size: 1.1rem; font-stretch: 88%; }
+.drop span { color: var(--ink-soft); font-size: .92rem; }
+.drop.busy { opacity: .7; }
+.drop-log { list-style: none; padding: 0; margin: .5rem 0 0; font-size: .88rem; color: var(--ok); }
+.drop-log .bad { color: var(--margin); }
 
-.split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: start; }
-iframe.pdf { width: 100%; height: 80vh; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.invoice-form { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
-.invoice-form fieldset { border: none; padding: 0; margin: 0; }
-.invoice-form .row { display: flex; gap: 12px; }
-.invoice-form .row label { flex: 1; }
-.invoice-form label.check { display: flex; align-items: center; color: var(--ink); }
-.vat-preview { margin: 16px 0; padding: 10px 12px; border-radius: 8px; background: #f0f7ff; display: grid; gap: 4px; font-size: .9rem; }
-.vat-preview.attention { background: #fff8e6; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-details.raw { margin-top: 16px; font-size: .8rem; }
-details.raw pre { white-space: pre-wrap; word-break: break-all; background: #f6f8fa; padding: 8px; border-radius: 6px; }
+/* ── Pearaamat (tabel): joonitud read, punane veerisejoon ────────────────── */
+table.ledger { width: 100%; border-collapse: collapse; background: var(--sheet); font-size: .95rem; }
+.ledger th { text-align: left; font-weight: 650; font-size: .82rem; color: var(--ink-soft); padding: .55rem .7rem; border-bottom: 2px solid var(--ink); }
+.ledger td { padding: .6rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.ledger .mark { width: 1%; white-space: nowrap; border-right: 3px double var(--margin); padding-right: .8rem; }
+.ledger .num { text-align: right; white-space: nowrap; }
+.ledger .num small { color: var(--ink-soft); }
+.ledger td a { font-weight: 600; text-decoration: none; color: var(--ink); }
+.ledger td a:hover { text-decoration: underline; }
+.ledger .why { display: block; color: var(--ink-soft); font-size: .82rem; margin-top: .15rem; }
+.ledger .vat { color: var(--ink-soft); font-size: .88rem; }
+.ledger tr.flag td:not(.mark) { background: #fff7e8; }
+.ledger tr.done td { color: var(--ink-soft); }
+.dir { font-size: .76rem; font-weight: 600; margin-left: .35rem; padding: 0 .35rem; border-radius: 3px; }
+.dir.sale { color: var(--carbon); background: #e9eefb; }
+.dir.buy { color: var(--ink-soft); background: #e8efea; }
 
-#blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 24px; background: #ffebe9; color: var(--bad); }
-@media (max-width: 900px) { .split { grid-template-columns: 1fr; } .invoice-form .row { flex-direction: column; gap: 0; } }
-.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; max-width: 720px; }
-.card h2 { margin-top: 0; }
-.inline-form { display: flex; gap: 8px; align-items: center; }
-.inline-form input { margin-top: 0; }
+/* ── Tempel ──────────────────────────────────────────────────────────────── */
+.stamp {
+  display: inline-block; padding: .05rem .45rem; border: 1.5px solid currentColor; border-radius: 3px;
+  font-size: .74rem; font-weight: 720; font-stretch: 85%; letter-spacing: .01em; white-space: nowrap;
+  transform: rotate(-2.5deg); background: transparent;
+}
+.stamp.processing { color: var(--carbon); border-style: dashed; animation: ink 1.4s ease-in-out infinite; }
+.stamp.needsreview { color: var(--amber); }
+.stamp.confirmed { color: var(--ok); }
+.stamp.rejected { color: var(--ink-soft); opacity: .8; }
+.stamp.failed { color: var(--margin); }
+@keyframes ink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .stamp.processing { animation: none; } }
+
+/* ── Kuu kaart: summad nagu raamatupidamises ─────────────────────────────── */
+.month-card { position: sticky; top: 2rem; background: var(--sheet); border: 1px solid var(--rule); border-top: 6px solid var(--binding); padding: 1.25rem 1.4rem 1.4rem; }
+.month-card h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.month-card h2:first-letter { text-transform: uppercase; }
+dl.totals { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; margin: 0; }
+dl.totals dt { color: var(--ink-soft); }
+dl.totals dd { margin: 0; text-align: right; }
+dl.totals .sum { font-weight: 750; color: var(--ink); font-size: 1.35rem; font-stretch: 88%; padding: .35rem 0 .2rem; border-top: 1px solid var(--ink); }
+dl.totals dd.sum { border-bottom: 4px double var(--ink); }   /* raamatupidaja topeltjoon */
+ul.index { list-style: none; padding: 0; margin: 0 0 1rem; }
+ul.index li { display: flex; gap: .75rem; align-items: baseline; padding: .4rem 0; border-bottom: 1px solid var(--rule); }
+ul.index li > :first-child { flex: 1; }
+ul.index li a:first-letter { text-transform: uppercase; }
+
+.month-nav { display: flex; align-items: center; gap: 1rem; }
+.month-nav h1:first-letter { text-transform: uppercase; }
+.month-nav .step { font-size: 2rem; line-height: 1; text-decoration: none; padding: 0 .4rem; color: var(--ink-soft); }
+.month-nav .step:hover { color: var(--binding); }
+
+/* ── Dokument: PDF ja vorm kõrvuti ───────────────────────────────────────── */
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+iframe.pdf { width: 100%; height: calc(100vh - 12rem); min-height: 520px; border: 1px solid var(--rule); background: #fff; position: sticky; top: 1.5rem; }
+.invoice-form { background: var(--sheet); border: 1px solid var(--rule); padding: 1.25rem 1.5rem; }
+.invoice-form fieldset { border: 0; padding: 0; margin: 0; }
+.invoice-form fieldset:disabled input, .invoice-form fieldset:disabled select, .invoice-form fieldset:disabled textarea { background: #f4f7f5; color: var(--ink-soft); }
+.invoice-form h3 { border-bottom: 1px solid var(--rule); padding-bottom: .3rem; }
+.invoice-form .row { display: flex; gap: .75rem; }
+.invoice-form .row label { flex: 1; min-width: 0; }
+.invoice-form label.check { display: flex; gap: .5rem; align-items: center; color: var(--ink); }
+.vat-note { margin: 1.25rem 0; padding: .75rem 1rem; border-left: 4px solid var(--binding); background: #f1f7f3; display: grid; gap: .25rem; font-size: .92rem; }
+.vat-note.flag { border-color: var(--amber); background: #fff7e8; }
+.actions.sticky { position: sticky; bottom: 0; background: var(--sheet); padding: .75rem 0 .25rem; border-top: 1px solid var(--rule); }
+details.raw { margin-top: 1rem; font-size: .82rem; color: var(--ink-soft); }
+details.raw pre { white-space: pre-wrap; word-break: break-all; background: #f1f5f2; padding: .75rem; }
+
+/* ── Import ──────────────────────────────────────────────────────────────── */
+.search { max-width: 860px; }
+.connected { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+.range { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: end; margin-top: 1rem; }
+.range label { margin: .4rem 0; }
+.presets { display: flex; gap: .4rem; flex-basis: 100%; }
+.chip, ul.chips li { font: inherit; font-size: .9rem; font-weight: 560; padding: .3rem .75rem; border-radius: 999px; border: 1.5px solid var(--rule-strong); background: var(--sheet); color: var(--ink); cursor: pointer; }
+.chip.on { border-color: var(--binding); background: #e4efe8; color: var(--binding); }
+ul.chips { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: .5rem 0 .75rem; }
+ul.chips li { cursor: default; display: inline-flex; align-items: center; gap: .35rem; }
+ul.chips li button { border: 0; background: none; font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; color: inherit; padding: 0 .1rem; }
+.file-pick { position: relative; display: inline-block; border: 2px dashed var(--rule-strong); padding: .8rem 1.2rem; color: var(--binding); font-weight: 650; cursor: pointer; }
+.file-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+.results-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin: 1.5rem 0 .75rem; }
+.results-head h2 { margin: 0; }
+
+/* ── Sisselogimine ───────────────────────────────────────────────────────── */
+.auth { margin-top: 12vh; background: var(--sheet); border: 1px solid var(--rule); border-top: 6px solid var(--binding); padding: 2rem; }
+.auth h1 { font-size: 1.6rem; margin-bottom: .5rem; }
+
+#blazor-error-ui { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: .8rem 1.5rem; background: var(--margin); color: #fff; }
+#blazor-error-ui a { color: #fff; }
+
+/* ── Kitsas ekraan ───────────────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  .desk-grid { grid-template-columns: 1fr; }
+  .month-card { position: static; order: -1; }
+  .split { grid-template-columns: 1fr; }
+  iframe.pdf { position: static; height: 70vh; }
+}
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .spine { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; padding: 1rem; }
+  .spine::after { display: none; }
+  .spine nav { flex-direction: row; flex-wrap: wrap; }
+  .who { margin-top: 0; }
+  .invoice-form .row { flex-direction: column; gap: 0; }
+  .ledger .vat, .ledger th:last-child { display: none; }
+}

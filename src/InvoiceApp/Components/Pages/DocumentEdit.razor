@@ -17,15 +17,14 @@ else if (doc is null || data is null)
 }
 else
 {
-    <p><a href="@($"kuu/{doc.AccountingDate:yyyy-MM}")">← @Period.Month(doc.AccountingDate.Year, doc.AccountingDate.Month).DisplayName</a></p>
-    <h1>@doc.FileName <StatusBadge Status="doc.Status" /></h1>
-    @if (!string.IsNullOrEmpty(doc.StatusReason))
-    {
-        <p class="muted">@doc.StatusReason</p>
-    }
+    <header class="page-head">
+        <a class="back" href="@($"kuu/{doc.AccountingDate:yyyy-MM}")">@Period.Month(doc.AccountingDate.Year, doc.AccountingDate.Month).DisplayName</a>
+        <h1>@(doc.Counterparty() ?? doc.FileName) <StatusBadge Status="doc.Status" /></h1>
+        <p class="lede">@doc.FileName@(string.IsNullOrEmpty(doc.StatusReason) ? "" : $". {doc.StatusReason}")</p>
+    </header>
     @if (message is not null)
     {
-        <p class="ok">@message</p>
+        <p class="notice good">@message</p>
     }
 
     <div class="split">
@@ -79,8 +78,8 @@ else
 
                     <h3>Summad</h3>
                     <div class="row">
-                        <label>Ilma KM-ta <InputNumber @bind-Value="data.NetAmount" step="0.01" /></label>
-                        <label>KM <InputNumber @bind-Value="data.VatAmount" step="0.01" /></label>
+                        <label>Ilma käibemaksuta <InputNumber @bind-Value="data.NetAmount" step="0.01" /></label>
+                        <label>Käibemaks <InputNumber @bind-Value="data.VatAmount" step="0.01" /></label>
                         <label>Kokku <InputNumber @bind-Value="data.TotalAmount" step="0.01" /></label>
                         <label>Valuuta <InputText @bind-Value="data.Currency" maxlength="3" /></label>
                     </div>
@@ -88,33 +87,33 @@ else
                     <label>Märkus <InputTextArea @bind-Value="data.Notes" rows="2" /></label>
                 </fieldset>
 
-                <div class="vat-preview @(vat.NeedsAttention ? "attention" : "")">
+                <div class="vat-note @(vat.NeedsAttention ? "flag" : "")">
                     <strong>@VatClassifier.Label(vat.Treatment)</strong>
                     <span>@vat.Explanation</span>
                     @if (SumMismatch)
                     {
-                        <span class="error">Ilma KM-ta + KM ≠ kokku – kontrolli summasid.</span>
+                        <span class="bad-text">Summa ilma käibemaksuta + käibemaks ei võrdu kogusummaga. Kontrolli summasid.</span>
                     }
                 </div>
 
-                <div class="actions">
+                <div class="actions sticky">
                     @if (!locked)
                     {
-                        <button type="submit" class="primary" @onclick="() => confirmAfterSave = true">Salvesta ja kinnita</button>
-                        <button type="submit" @onclick="() => confirmAfterSave = false">Salvesta</button>
+                        <button type="submit" class="btn primary" @onclick="() => confirmAfterSave = true">Kinnita</button>
+                        <button type="submit" class="btn" @onclick="() => confirmAfterSave = false">Salvesta</button>
                         @if (doc.Status != DocumentStatus.Rejected)
                         {
-                            <button type="button" @onclick="RejectAsync">Ei ole meie ost/müük</button>
+                            <button type="button" class="btn quiet" @onclick="RejectAsync">Pole meie arve</button>
                         }
                     }
                     else
                     {
-                        <button type="button" @onclick="ReopenAsync">@(doc.Status == DocumentStatus.Confirmed ? "Muuda (ava kinnitus)" : "Taasta")</button>
+                        <button type="button" class="btn" @onclick="ReopenAsync">@(doc.Status == DocumentStatus.Confirmed ? "Muuda (ava kinnitus)" : "Taasta")</button>
                     }
-                    <button type="button" @onclick="ReprocessAsync" title="Claude loeb uuesti – sinu parandused kirjutatakse üle">Loe uuesti</button>
+                    <button type="button" class="btn quiet" @onclick="ReprocessAsync" title="Claude loeb arve uuesti. Sinu parandused kirjutatakse üle.">Loe uuesti</button>
                     @if (doc.Status != DocumentStatus.Confirmed)
                     {
-                        <button type="button" class="danger" @onclick="DeleteAsync">Kustuta</button>
+                        <button type="button" class="btn quiet bad" @onclick="DeleteAsync">Kustuta</button>
                     }
                 </div>
             </EditForm>

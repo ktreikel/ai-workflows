@@ -6,11 +6,11 @@
 
 <PageTitle>Seaded – Arved</PageTitle>
 
-<h1>Seaded</h1>
+<header class="page-head"><h1>Seaded</h1></header>
 
 @if (company is not null)
 {
-    <section class="card">
+    <section class="sheet">
         <h2>Claude'i API võti</h2>
         <p class="muted">
             Arveid loeb Anthropicu Claude. Võti tuleb luua ise: <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>
@@ -20,29 +20,29 @@
             Praegu:
             @if (keyHint is not null)
             {
-                <strong class="ok">salvestatud (@keyHint)</strong>
+                <strong class="good-text">salvestatud (@keyHint)</strong>
             }
             else
             {
-                <strong class="error">puudub</strong>
+                <strong class="bad-text">puudub</strong>
             }
         </p>
         <form @onsubmit="SaveKeyAsync" class="inline-form">
             <input type="password" @bind="newKey" @bind:event="oninput" placeholder="sk-ant-…" autocomplete="off" />
-            <button type="submit" class="primary" disabled="@string.IsNullOrWhiteSpace(newKey)">Salvesta võti</button>
+            <button type="submit" class="btn primary" disabled="@string.IsNullOrWhiteSpace(newKey)">Salvesta võti</button>
             @if (keyHint is not null)
             {
-                <button type="button" @onclick="RemoveKeyAsync">Eemalda</button>
+                <button type="button" class="btn quiet" @onclick="RemoveKeyAsync">Eemalda</button>
             }
         </form>
         <p class="muted">Võti salvestatakse sinu arvutisse krüpteeritult ja seda ei näidata enam kunagi tervikuna.</p>
         @if (keyMessage is not null)
         {
-            <p class="ok">@keyMessage</p>
+            <p class="notice good">@keyMessage</p>
         }
     </section>
 
-    <section class="card">
+    <section class="sheet">
         <h2>Ettevõte</h2>
         <p class="muted">Nende andmete järgi tunneb programm ära, kas arve on sinu ost (ostja oled sina) või müük (müüja oled sina).</p>
         <EditForm Model="company" OnValidSubmit="SaveCompanyAsync" FormName="company">
@@ -52,12 +52,13 @@
             <label>Registrikood <InputText @bind-Value="company.RegCode" /></label>
             <ValidationMessage For="() => company.RegCode" />
             <label>KMKR number (kui oled käibemaksukohustuslane) <InputText @bind-Value="company.VatNumber" placeholder="EE…" /></label>
-            <button type="submit" class="primary">Salvesta</button>
+            <button type="submit" class="btn primary">Salvesta</button>
         </EditForm>
         <p class="muted">Juba loetud arveid see ei muuda – vajadusel ava arve ja vajuta „Loe uuesti“.</p>
+        <p class="aside">Gmaili ühendus ja märksõnad on lehel <a href="import">Too Gmailist</a>.</p>
         @if (companyMessage is not null)
         {
-            <p class="ok">@companyMessage</p>
+            <p class="notice good">@companyMessage</p>
         }
     </section>
 }
