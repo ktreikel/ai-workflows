@@ -159,7 +159,7 @@ public sealed record TsdReport(
 
         var unconfirmed = bank.Count(t => !t.Confirmed && (t.Kind == BankKind.Unexplained || t.PersonId is not null));
         if (unconfirmed > 0)
-            findings.Insert(0, new(Severity.Bad, $"{unconfirmed} pangarida on selgitamata või kinnitamata – TSD võib olla puudulik.", $"pank/{period.Key}"));
+            findings.Insert(0, new(Severity.Warn, $"{unconfirmed} pangarida on selgitamata või kinnitamata – TSD võib olla puudulik.", $"pank/{period.Key}"));
 
         return new TsdReport(period, year, lines, dividends, benefits, mileage, findings);
     }
