@@ -7,7 +7,7 @@
 > for Estonian small businesses. It takes PDFs from Gmail or uploads, Claude reads them, and plain code
 > decides whether each one is a purchase or a sale and how VAT applies. A person confirms every invoice,
 > and the result is a monthly VAT (KMD) estimate plus a CSV for the accountant. It ships with evals,
-> 100+ tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
+> 120+ tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
 
 Projekti ehitas [Bilderman](https://bilderman.eu) õppe- ja näidisprojektina, et näidata, kuidas AI-automatsioon
 käib päriselt: struktureeritud väljund, evalid, testid ja inimene otsuse juures, mitte ainult demo.
@@ -26,6 +26,11 @@ PDF ─► Claude loeb FAKTE ─► KOOD otsustab ──────────
         väljund, skeem)      see kuu? käibemaksu käsitlus?
 ```
 
+**Mudel on vahetatav:** Claude (vaikimisi), OpenAI või **oma server** OpenAI-ühilduva API-ga (Azure OpenAI, vLLM,
+Ollama, asutuse või riigi keelemudel). Oma serveri puhul ei lahku arve sellest serverist. Kõigi mudelitega töötavad
+sama skeem, samad reeglid ja sama eval, nii et mudeleid saab omavahel võrrelda:
+`arved eval --provider custom --base-url http://localhost:11434/v1 --model qwen3`.
+
 Põhimõte, millel kõik põhineb: **mudel tuvastab fakte, kood teeb otsused.** Registrikoodi võrdlus,
 perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte prompt.
 
@@ -37,8 +42,9 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
    - Windows võib öelda „Windows protected your PC“, sest programm pole allkirjastatud. Vali **More info → Run anyway**.
    - Macis tee esimesel korral paremklõps → **Open**.
 3. **Registreeri** oma ettevõte (nimi, registrikood, e-post, parool).
-4. **Seaded → Claude'i API võti.** Loo võti lehel [platform.claude.com](https://platform.claude.com) (API Keys)
-   ja pane seal ka kulupiirang. Ühe arve lugemine maksab alla 0,1 sendi.
+4. **Seaded → mudel ja API võti.** Vaikimisi kasutatakse Claude'i: loo võti lehel [platform.claude.com](https://platform.claude.com) (API Keys)
+   ja pane seal ka kulupiirang. Ühe arve lugemine maksab alla 0,1 sendi. Võid valida ka OpenAI või oma serveri.
+   Nupp **Proovi näidisarvega** näitab kohe, kas valitud mudel töötab.
 5. Lohista PDF-arved aknasse, vaata üle ja kinnita. Kuu vaates on käibemaksu hinnang ja CSV raamatupidajale.
 6. Soovi korral **Too Gmailist**: vali ajavahemik ja märksõnad (nt arve, invoice, `from:elektrum.ee`).
    Selleks on vaja ühekordselt luua oma Google'i võtmefail. Rakendus juhendab samm-sammult.
@@ -53,7 +59,7 @@ Vaja on [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```powershell
 git clone https://github.com/ktreikel/ai-workflows.git
 cd ai-workflows
-dotnet test                                                # 100+ testi, API-t pole vaja
+dotnet test                                                # 120+ testi, API-t pole vaja
 dotnet run --project src/InvoiceApp                        # rakendus: http://127.0.0.1:5180
 ```
 

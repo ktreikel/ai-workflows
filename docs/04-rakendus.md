@@ -51,6 +51,33 @@ Kui keegi saab kätte ainult andmebaasifaili, ei saa ta sealt võtit kätte. Are
 `.github/workflows/release.yml` ehitab iseseisva programmi (self-contained ja single-file) Windowsi, Maci ja Linuxi jaoks.
 Uus versioon tehakse nii: `git tag v0.2.0 && git push origin v0.2.0`. Zip-failid ilmuvad lehele GitHub → Releases.
 
+## Mudelid: Claude, OpenAI või oma server
+
+Lehel **Seaded → Kes arveid loeb** saab valida:
+
+| Valik | Kuidas arve mudelini jõuab | Skännitud PDF | Kuhu arve läheb |
+|---|---|---|---|
+| Claude (vaikimisi) | PDF tervikuna | loeb | Anthropic |
+| OpenAI | PDF tervikuna | loeb | OpenAI |
+| Oma server | PDF-ist võetakse tekst **sinu arvutis** (PdfPig) | ei loe | ainult sinu, asutuse või partneri server |
+
+„Oma server“ tähendab ükskõik millist **OpenAI-ühilduvat** API-t (`POST …/v1/chat/completions`):
+Azure OpenAI, vLLM, Ollama, LiteLLM, ettevõtte enda mudel või tulevikus mõni riiklik keelemudel. Kui asutus nõuab,
+et dokumendid ei lahkuks tema taristust, piisab serveri aadressi ja mudeli nime sisestamisest. Võrgus asuva serveriga
+suhtleb rakendus ainult üle https.
+
+Kõigil on **sama skeem, sama prompt ja samad reeglid** (`InvoiceFilter`, `VatClassifier`), sest mudel on liidese
+`IInvoiceExtractor` taga. Seepärast saab mudeleid ka ausalt võrrelda sama evaliga:
+
+```powershell
+arved eval --repeat 3                                                    # Claude Haiku
+arved eval --provider openai --model <mudel>                             # OPENAI_API_KEY
+arved eval --provider custom --base-url http://localhost:11434/v1 --model qwen3
+```
+
+Väikesed kohalikud mudelid eksivad sagedamini (kuupäevavormingud, kreeditarve miinusmärk). Eval näitab täpselt, kus,
+ja inimene kinnitab niikuinii iga arve.
+
 ## Mida koodist vaadata
 
 | Fail | Mis seal on |
