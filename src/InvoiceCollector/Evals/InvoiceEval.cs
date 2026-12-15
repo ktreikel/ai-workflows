@@ -17,6 +17,7 @@ public sealed record InvoiceEvalCase
     public string? BuyerRegCode { get; init; }
     public string? SupplierCountry { get; init; }
     public VatTreatment? VatTreatment { get; init; }
+    public InvoiceDirection? Direction { get; init; }
 }
 
 public sealed record FieldCheck(string Field, string? Expected, string? Actual)
@@ -68,7 +69,9 @@ public static class InvoiceEval
             if (c.BuyerRegCode is not null) checks.Add(new("buyerRegCode", Digits(c.BuyerRegCode), Digits(d.BuyerRegCode)));
             if (c.SupplierCountry is not null) checks.Add(new("supplierCountry", c.SupplierCountry, VatClassifier.Country(d)));
             // Mudel ei vasta sellele otse – see kontrollib mudeli fakte + koodi reegleid koos.
-            if (c.VatTreatment is { } vt) checks.Add(new("vatTreatment", Wire(vt), Wire(VatClassifier.Classify(d).Treatment)));
+            var direction = decision?.Direction ?? InvoiceDirection.Purchase;
+            if (c.VatTreatment is { } vt) checks.Add(new("vatTreatment", Wire(vt), Wire(VatClassifier.Classify(d, direction).Treatment)));
+            if (c.Direction is { } dir) checks.Add(new("direction", Wire(dir), Wire(direction)));
         }
 
         return new InvoiceEvalResult(c, outcome, decision, error, checks);

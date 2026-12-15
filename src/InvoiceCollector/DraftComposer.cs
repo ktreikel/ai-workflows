@@ -5,7 +5,7 @@ using MimeKit;
 
 namespace InvoiceCollector;
 
-/// <summary>Koostab raamatupidajale kirja: kokkuvõtte tabel + arved manustena.</summary>
+/// <summary>Koostab raamatupidajale kirja: ostu- ja müügiarvete tabelid, käibemaksu kokkuvõte, arved manustena.</summary>
 public static class DraftComposer
 {
     static readonly CultureInfo Estonian = CultureInfo.GetCultureInfo("et-EE");
@@ -21,17 +21,19 @@ public static class DraftComposer
         if (from is not null)
             message.From.Add(MailboxAddress.Parse(from));
         message.To.Add(MailboxAddress.Parse(to));
-        message.Subject = $"{company.Name} ostuarved – {period.DisplayName}";
-
         var rows = included
             .Where(d => d.Extraction is not null)
-            .OrderBy(d => d.Extraction!.Data.InvoiceDate)
+            .OrderBy(d => d.Direction)                       // ostud enne, siis müügid
+            .ThenBy(d => d.Extraction!.Data.InvoiceDate)
             .ThenBy(d => d.Extraction!.Data.SupplierName)
             .ToList();
 
+        var hasSales = rows.Any(d => d.Direction == InvoiceDirection.Sale);
+        message.Subject = $"{company.Name} {(hasSales ? "ostu- ja müügiarved" : "ostuarved")} – {period.DisplayName}";
+
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = rows.Select(d => UniqueFileName(d, usedNames)).ToList();
-        var vat = rows.Select(d => VatClassifier.Classify(d.Extraction!.Data)).ToList();
+        var vat = rows.Select(d => VatClassifier.Classify(d.Extraction!.Data, d.Direction)).ToList();
         var vatSummary = VatClassifier.Summarize(rows.Select((d, i) => (d.Extraction!.Data, vat[i])));
 
         var builder = new BodyBuilder
@@ -45,7 +47,7 @@ public static class DraftComposer
 
         if (rows.Count > 0)
         {
-            var csv = VatCsv.Build(rows.Select((d, i) => (d.Extraction!.Data, vat[i], files[i])));
+            var csv = VatCsv.Build(rows.Select((d, i) => (d.Direction, d.Extraction!.Data, vat[i], files[i])));
             builder.Attachments.Add(CsvFileName(period), csv, ContentType.Parse("text/csv; charset=utf-8"));
         }
 
@@ -73,22 +75,26 @@ public static class DraftComposer
         var sb = new StringBuilder();
         sb.AppendLine("Tere!");
         sb.AppendLine();
-        sb.AppendLine($"Manuses on {company.Name} {period.DisplayName} ostuarved ({rows.Count} tk).");
-        sb.AppendLine();
-        foreach (var d in rows)
+        sb.AppendLine($"Manuses on {company.Name} {period.DisplayName} arved ({rows.Count} tk).");
+        foreach (var (title, group) in Groups(rows))
         {
-            var x = d.Extraction!.Data;
-            sb.AppendLine($"- {x.InvoiceDate ?? "?"}  {x.SupplierName ?? "?"}  nr {x.InvoiceNumber ?? "?"}  {Money(x.TotalAmount)} {x.Currency}");
+            sb.AppendLine();
+            sb.AppendLine($"{title} ({group.Count} tk):");
+            foreach (var d in group)
+            {
+                var x = d.Extraction!.Data;
+                sb.AppendLine($"- {x.InvoiceDate ?? "?"}  {Party(d) ?? "?"}  nr {x.InvoiceNumber ?? "?"}  {Money(x.TotalAmount)} {x.Currency}");
+            }
+            foreach (var t in Totals(group))
+                sb.AppendLine($"Kokku {t.Currency}: {Money(t.Net)} + KM {Money(t.Vat)} = {Money(t.Total)}");
         }
-        sb.AppendLine();
-        foreach (var t in Totals(rows))
-            sb.AppendLine($"Kokku {t.Currency}: {Money(t.Net)} + KM {Money(t.Vat)} = {Money(t.Total)}");
         if (vat.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine("Käibemaks:");
             foreach (var v in vat)
                 sb.AppendLine($"- {VatClassifier.Label(v.Treatment)} ({v.Count} tk): ilma KM-ta {Money(v.Net)} {v.Currency}" +
+                              (v.OutputVat != 0 ? $", müügi KM {Money(v.OutputVat)}" : "") +
                               (v.InputVat != 0 ? $", sisendkäibemaks {Money(v.InputVat)}" : "") +
                               (v.ReverseChargeVat != 0 ? $", pöördmaksustatav KM {Money(v.ReverseChargeVat)}" : ""));
             sb.AppendLine(VatDisclaimer);
@@ -106,25 +112,30 @@ public static class DraftComposer
 
         var sb = new StringBuilder();
         sb.Append("<p>Tere!</p>");
-        sb.Append($"<p>Manuses on {E(company.Name)} {E(period.DisplayName)} ostuarved ({rows.Count} tk).</p>");
-        sb.Append("<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px\">");
-        sb.Append($"<tr><th {td}>Kuupäev</th><th {td}>Tarnija</th><th {td}>Arve nr</th><th {tdR}>Ilma KM-ta</th><th {tdR}>KM</th><th {tdR}>Kokku</th><th {td}></th></tr>");
-        foreach (var d in rows)
+        sb.Append($"<p>Manuses on {E(company.Name)} {E(period.DisplayName)} arved ({rows.Count} tk).</p>");
+        foreach (var (title, group) in Groups(rows))
         {
-            var x = d.Extraction!.Data;
-            sb.Append($"<tr><td {td}>{E(x.InvoiceDate)}</td><td {td}>{E(x.SupplierName)}</td><td {td}>{E(x.InvoiceNumber)}</td>" +
-                      $"<td {tdR}>{Money(x.NetAmount)}</td><td {tdR}>{Money(x.VatAmount)}</td><td {tdR}><b>{Money(x.TotalAmount)}</b></td><td {td}>{E(x.Currency)}</td></tr>");
+            var partyHeader = group[0].Direction == InvoiceDirection.Sale ? "Ostja" : "Tarnija";
+            sb.Append($"<p><b>{E(title)}</b></p>");
+            sb.Append("<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px\">");
+            sb.Append($"<tr><th {td}>Kuupäev</th><th {td}>{partyHeader}</th><th {td}>Arve nr</th><th {tdR}>Ilma KM-ta</th><th {tdR}>KM</th><th {tdR}>Kokku</th><th {td}></th></tr>");
+            foreach (var d in group)
+            {
+                var x = d.Extraction!.Data;
+                sb.Append($"<tr><td {td}>{E(x.InvoiceDate)}</td><td {td}>{E(Party(d))}</td><td {td}>{E(x.InvoiceNumber)}</td>" +
+                          $"<td {tdR}>{Money(x.NetAmount)}</td><td {tdR}>{Money(x.VatAmount)}</td><td {tdR}><b>{Money(x.TotalAmount)}</b></td><td {td}>{E(x.Currency)}</td></tr>");
+            }
+            foreach (var t in Totals(group))
+                sb.Append($"<tr><td {td} colspan=\"3\"><b>Kokku</b></td><td {tdR}>{Money(t.Net)}</td><td {tdR}>{Money(t.Vat)}</td><td {tdR}><b>{Money(t.Total)}</b></td><td {td}>{E(t.Currency)}</td></tr>");
+            sb.Append("</table>");
         }
-        foreach (var t in Totals(rows))
-            sb.Append($"<tr><td {td} colspan=\"3\"><b>Kokku</b></td><td {tdR}>{Money(t.Net)}</td><td {tdR}>{Money(t.Vat)}</td><td {tdR}><b>{Money(t.Total)}</b></td><td {td}>{E(t.Currency)}</td></tr>");
-        sb.Append("</table>");
         if (vat.Count > 0)
         {
             sb.Append("<p><b>Käibemaks</b></p>");
             sb.Append("<table style=\"border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px\">");
-            sb.Append($"<tr><th {td}>Käsitlus (soovitus)</th><th {tdR}>Arveid</th><th {tdR}>Ilma KM-ta</th><th {tdR}>Sisendkäibemaks</th><th {tdR}>Pöördmaksustatav KM</th><th {td}></th></tr>");
+            sb.Append($"<tr><th {td}>Käsitlus (soovitus)</th><th {tdR}>Arveid</th><th {tdR}>Ilma KM-ta</th><th {tdR}>Müügi KM</th><th {tdR}>Sisendkäibemaks</th><th {tdR}>Pöördmaksustatav KM</th><th {td}></th></tr>");
             foreach (var v in vat)
-                sb.Append($"<tr><td {td}>{E(VatClassifier.Label(v.Treatment))}</td><td {tdR}>{v.Count}</td><td {tdR}>{Money(v.Net)}</td>" +
+                sb.Append($"<tr><td {td}>{E(VatClassifier.Label(v.Treatment))}</td><td {tdR}>{v.Count}</td><td {tdR}>{Money(v.Net)}</td><td {tdR}>{Money(v.OutputVat)}</td>" +
                           $"<td {tdR}>{Money(v.InputVat)}</td><td {tdR}>{Money(v.ReverseChargeVat)}</td><td {td}>{E(v.Currency)}</td></tr>");
             sb.Append("</table>");
             sb.Append($"<p style=\"color:#666\">{E(VatDisclaimer)}</p>");
@@ -135,11 +146,27 @@ public static class DraftComposer
 
     static string Money(decimal? amount) => amount?.ToString("N2", Estonian) ?? "–";
 
-    /// <summary>„2026-11-05 Tarnija Näide AS 2026-118.pdf“ – raamatupidajal on lihtne sorteerida.</summary>
+    static IEnumerable<(string Title, List<ProcessedDocument> Rows)> Groups(IReadOnlyList<ProcessedDocument> rows)
+    {
+        var purchases = rows.Where(d => d.Direction == InvoiceDirection.Purchase).ToList();
+        var sales = rows.Where(d => d.Direction == InvoiceDirection.Sale).ToList();
+        if (purchases.Count > 0) yield return ("Ostuarved", purchases);
+        if (sales.Count > 0) yield return ("Müügiarved", sales);
+    }
+
+    /// <summary>Teine pool: ostuarvel tarnija, müügiarvel ostja (klient).</summary>
+    static string? Party(ProcessedDocument d) =>
+        d.Direction == InvoiceDirection.Sale ? d.Extraction!.Data.BuyerName : d.Extraction!.Data.SupplierName;
+
+    /// <summary>
+    /// „2026-11-05 Tarnija Näide AS 2026-118.pdf“ / „2026-11-07 müük Klient OÜ 26-014.pdf“ –
+    /// raamatupidajal on lihtne sorteerida.
+    /// </summary>
     static string UniqueFileName(ProcessedDocument doc, HashSet<string> used)
     {
         var x = doc.Extraction!.Data;
-        var parts = new[] { x.InvoiceDate, x.SupplierName, x.InvoiceNumber }.Where(p => !string.IsNullOrWhiteSpace(p));
+        var sale = doc.Direction == InvoiceDirection.Sale ? "müük" : null;
+        var parts = new[] { x.InvoiceDate, sale, Party(doc), x.InvoiceNumber }.Where(p => !string.IsNullOrWhiteSpace(p));
         var baseName = string.Join(" ", parts);
         if (baseName.Length == 0)
             baseName = Path.GetFileNameWithoutExtension(doc.Source.FileName);

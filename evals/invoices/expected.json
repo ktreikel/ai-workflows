@@ -70,5 +70,12 @@
     "documentType": "invoice", "decision": "include",
     "invoiceNumber": "SE-30871", "invoiceDate": "2026-11-09", "totalAmount": 89.00, "currency": "EUR", "buyerRegCode": "14827364",
     "supplierCountry": "IE", "vatTreatment": "eu_reverse_charge"
+  },
+  {
+    "file": "arve-muuk.pdf",
+    "note": "MEIE müügiarve kliendile (tuleb kaustast „Saadetud“) – müüja on Bilderman, ostja klient.",
+    "documentType": "invoice", "decision": "include", "direction": "sale",
+    "invoiceNumber": "B-2026-014", "invoiceDate": "2026-11-20", "totalAmount": 1860.00, "currency": "EUR", "buyerRegCode": "10000008",
+    "vatTreatment": "sale_with_vat"
   }
 ]

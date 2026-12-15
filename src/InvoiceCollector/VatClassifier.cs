@@ -30,10 +30,17 @@ public enum VatTreatment
 
     /// <summary>Andmetest ei saa otsustada (riik või KM summa puudub, vastuolu).</summary>
     Unknown,
+
+    /// <summary>Meie müügiarve koos KM-iga → käibemaks tasumisele.</summary>
+    SaleWithVat,
+
+    /// <summary>Meie müügiarve ilma KM-ita (0% käive välismaale, maksuvaba…) → kontrolli.</summary>
+    SaleWithoutVat,
 }
 
 /// <param name="InputVat">Sisendkäibemaks, mille võib (tõenäoliselt) maha arvata. Arve valuutas.</param>
 /// <param name="ReverseChargeVat">Pöördmaksustamisel juurde arvestatav KM. Arve valuutas.</param>
+/// <param name="OutputVat">Müügiarvelt tasumisele kuuluv KM. Arve valuutas.</param>
 public sealed record VatLine(
     VatTreatment Treatment,
     string? Country,
@@ -41,7 +48,8 @@ public sealed record VatLine(
     decimal? InputVat,
     decimal? ReverseChargeVat,
     string Explanation,
-    bool NeedsAttention);
+    bool NeedsAttention,
+    decimal? OutputVat = null);
 
 public static class VatClassifier
 {
@@ -54,6 +62,30 @@ public static class VatClassifier
         "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
         "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
     };
+
+    public static VatLine Classify(InvoiceExtraction x, InvoiceDirection direction) =>
+        direction == InvoiceDirection.Sale ? ClassifySale(x) : Classify(x);
+
+    /// <summary>
+    /// Müügiarve. Ostja riiki skeem ei küsi (valikuliste väljade eelarve!), seega otsustame KM summa järgi:
+    /// KM-iga arve → käive 24% (või arvel olev määr); KM-ita → 0% käive või maksuvaba, inimene kontrollib.
+    /// </summary>
+    public static VatLine ClassifySale(InvoiceExtraction x)
+    {
+        var currency = x.Currency?.Trim().ToUpperInvariant() is { Length: > 0 } c ? c : "?";
+        var attentionCurrency = currency != "EUR";
+        var suffix = attentionCurrency ? $" Summad on {currency}-s – KMD jaoks teisenda eurodeks." : "";
+
+        return VatCharged(x) switch
+        {
+            true => new VatLine(VatTreatment.SaleWithVat, "EE", currency, null, null,
+                "Müügiarve koos KM-iga → käibemaks tasumisele." + suffix, attentionCurrency,
+                OutputVat: x.VatAmount ?? x.TotalAmount - x.NetAmount),
+            false => new VatLine(VatTreatment.SaleWithoutVat, null, currency, null, null,
+                "Müügiarve ilma KM-ita: teenus/kaup välismaale (0% käive, EL-i ettevõttele ka VD aruanne) või maksuvaba käive – kontrolli." + suffix, true),
+            null => new VatLine(VatTreatment.Unknown, null, currency, null, null, "Müügiarve KM summa pole selge.", true),
+        };
+    }
 
     public static VatLine Classify(InvoiceExtraction x)
     {
@@ -150,10 +182,12 @@ public static class VatClassifier
         VatTreatment.EuReverseCharge => "Pöördmaksustamine (EL)",
         VatTreatment.NonEuReverseCharge => "Pöördmaksustamine (EL-i väline)",
         VatTreatment.ForeignVatCharged => "Välisriigi KM (ei arvata maha)",
+        VatTreatment.SaleWithVat => "Müük KM-iga",
+        VatTreatment.SaleWithoutVat => "Müük KM-ita (0% / maksuvaba)",
         _ => "Vajab kontrolli",
     };
 
-    public sealed record SummaryRow(VatTreatment Treatment, string Currency, int Count, decimal Net, decimal InputVat, decimal ReverseChargeVat);
+    public sealed record SummaryRow(VatTreatment Treatment, string Currency, int Count, decimal Net, decimal InputVat, decimal ReverseChargeVat, decimal OutputVat = 0);
 
     /// <summary>Kokkuvõte käsitluse ja valuuta kaupa (valuutasid ei liideta).</summary>
     public static IReadOnlyList<SummaryRow> Summarize(IEnumerable<(InvoiceExtraction Data, VatLine Vat)> rows) =>
@@ -161,7 +195,8 @@ public static class VatClassifier
             .Select(g => new SummaryRow(g.Key.Treatment, g.Key.Currency, g.Count(),
                 g.Sum(r => r.Data.NetAmount ?? 0),
                 g.Sum(r => r.Vat.InputVat ?? 0),
-                g.Sum(r => r.Vat.ReverseChargeVat ?? 0)))
+                g.Sum(r => r.Vat.ReverseChargeVat ?? 0),
+                g.Sum(r => r.Vat.OutputVat ?? 0)))
             .OrderBy(r => r.Treatment).ThenBy(r => r.Currency)
             .ToList();
 }

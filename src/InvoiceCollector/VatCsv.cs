@@ -13,23 +13,27 @@ public static class VatCsv
 
     public static readonly string[] Header =
     [
-        "Kuupäev", "Tarnija", "Riik", "Reg.kood", "KMKR", "Arve nr", "Dokument", "Valuuta",
+        "Liik", "Kuupäev", "Tarnija", "Ostja", "Riik", "Reg.kood", "KMKR", "Arve nr", "Dokument", "Valuuta",
         "Ilma KM-ta", "KM", "Kokku", "KM määr", "KM käsitlus (soovitus)",
-        "Sisendkäibemaks", "Pöördmaksustatav KM", "Kontrolli", "Selgitus", "Fail",
+        "Müügi KM", "Sisendkäibemaks", "Pöördmaksustatav KM", "Kontrolli", "Selgitus", "Fail",
     ];
 
-    public static byte[] Build(IEnumerable<(InvoiceExtraction Data, VatLine Vat, string FileName)> rows)
+    public static byte[] Build(IEnumerable<(InvoiceExtraction Data, VatLine Vat, string FileName)> rows) =>
+        Build(rows.Select(r => (InvoiceDirection.Purchase, r.Data, r.Vat, r.FileName)));
+
+    public static byte[] Build(IEnumerable<(InvoiceDirection Direction, InvoiceExtraction Data, VatLine Vat, string FileName)> rows)
     {
         var sb = new StringBuilder();
         AppendRow(sb, Header);
-        foreach (var (x, vat, file) in rows)
+        foreach (var (direction, x, vat, file) in rows)
         {
             AppendRow(sb,
             [
-                x.InvoiceDate, x.SupplierName, vat.Country, x.SupplierRegCode, x.SupplierVatNumber, x.InvoiceNumber,
+                direction == InvoiceDirection.Sale ? "Müük" : "Ost",
+                x.InvoiceDate, x.SupplierName, x.BuyerName, vat.Country, x.SupplierRegCode, x.SupplierVatNumber, x.InvoiceNumber,
                 x.DocumentType.ToString(), vat.Currency,
                 Num(x.NetAmount), Num(x.VatAmount), Num(x.TotalAmount), Rate(x),
-                VatClassifier.Label(vat.Treatment), Num(vat.InputVat), Num(vat.ReverseChargeVat),
+                VatClassifier.Label(vat.Treatment), Num(vat.OutputVat), Num(vat.InputVat), Num(vat.ReverseChargeVat),
                 vat.NeedsAttention ? "JAH" : "", vat.Explanation, file,
             ]);
         }

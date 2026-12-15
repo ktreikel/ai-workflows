@@ -143,4 +143,11 @@ doc("arve-el-poordmaks.pdf", "INVOICE", ["Software Example Ltd", "1 Example Quay
     ["Reverse charge – VAT to be accounted for by the recipient (Article 196, Directive 2006/112/EC)."],
     headers=("Description", "Qty", "Price", "Amount"))
 
+doc("arve-muuk.pdf", "ARVE", ["Bilderman grupp OÜ", "Reg. kood 14827364", "Näite tn 1, Tallinn", "info@bilderman.eu"],
+    ["Ostja:", "Klient Näide OÜ", "Reg. kood 10000008", "Ärimaja 3, Tallinn"],
+    [("Arve nr", "B-2026-014"), ("Kuupäev", "20.11.2026"), ("Maksetähtaeg", "04.12.2026")],
+    [("Veebilehe arendus", "1", "1 500,00", "1 500,00")],
+    [("Kokku km-ta", "1 500,00"), ("Käibemaks 24%", "360,00"), ("Tasuda kokku", "1 860,00")],
+    ["Täname koostöö eest!"])
+
 print("valmis:", sorted(f for f in os.listdir(OUT) if f.endswith(".pdf")))

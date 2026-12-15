@@ -4,7 +4,8 @@ using System.Text;
 namespace InvoiceCollector;
 
 /// <summary>
-/// Otsustab koodis – deterministlikult ja testitavalt –, kas dokument läheb raamatupidajale.
+/// Otsustab koodis – deterministlikult ja testitavalt –, kas dokument läheb raamatupidajale
+/// ja kas see on ostu- või müügiarve.
 /// Mudel ainult luges dokumendi; siin on ärireeglid.
 /// </summary>
 public static class InvoiceFilter
@@ -17,19 +18,22 @@ public static class InvoiceFilter
         if (!AccountingDocuments.Contains(doc.DocumentType))
             return FilterDecision.Skip($"ei ole kuludokument ({Wire(doc.DocumentType)})");
 
-        // 2. Kas ostja oleme meie?
+        // 2. Kas MÜÜJA oleme meie? Siis on see meie müügiarve (tavaliselt kaustas „Saadetud“).
+        var seller = MatchSeller(doc, us);
+        if (seller is PartyMatch.ByRegCode or PartyMatch.ByName)
+            return DecideSale(doc, source, period, seller);
+
+        // 3. Kas ostja oleme meie?
         var buyer = MatchBuyer(doc, us);
-        if (buyer == BuyerMatch.Other)
+        if (buyer == PartyMatch.Other)
             return FilterDecision.Skip($"ostja on {doc.BuyerName ?? doc.BuyerRegCode ?? "keegi teine"}");
 
-        // 3. Kas kuulub sellesse perioodi? Arve kuupäev; kui see puudub, siis kirja saabumise päev.
-        var hasDate = DateOnly.TryParseExact(doc.InvoiceDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var invoiceDate);
-        var date = hasDate ? invoiceDate : Period.ToTallinnDate(source.Received);
-        if (!period.Contains(date))
-            return FilterDecision.Skip($"kuupäev {date:yyyy-MM-dd} ei ole perioodis {period.Key}");
+        // 4. Kas kuulub sellesse perioodi? Arve kuupäev; kui see puudub, siis kirja saabumise päev.
+        if (OutsidePeriod(doc, source, period, out var hasDate) is { } outside)
+            return outside;
 
-        // 4. Kas kõik vajalik on olemas?
-        if (buyer == BuyerMatch.Unknown)
+        // 5. Kas kõik vajalik on olemas?
+        if (buyer == PartyMatch.Unknown)
             return FilterDecision.Review("ostja puudub dokumendist – kas see on ettevõtte kulu?");
         if (doc.TotalAmount is null)
             return FilterDecision.Review("kogusumma jäi tuvastamata");
@@ -42,25 +46,50 @@ public static class InvoiceFilter
         //   • kreeditarve ilma viiteta algsele arvele?
         // Kirjuta iga reegli jaoks test (InvoiceFilterTests.cs).
 
-        return FilterDecision.Include(buyer == BuyerMatch.ByRegCode ? "ostja registrikood klapib" : "ostja nimi klapib");
+        return FilterDecision.Include(buyer == PartyMatch.ByRegCode ? "ostja registrikood klapib" : "ostja nimi klapib");
     }
 
-    public enum BuyerMatch { ByRegCode, ByName, Unknown, Other }
+    static FilterDecision DecideSale(InvoiceExtraction doc, MailAttachment source, Period period, PartyMatch seller)
+    {
+        if (OutsidePeriod(doc, source, period, out var hasDate) is { } outside)
+            return outside with { Direction = InvoiceDirection.Sale };
+
+        var decision =
+            doc.TotalAmount is null ? FilterDecision.Review("müügiarve kogusumma jäi tuvastamata")
+            : !hasDate ? FilterDecision.Review("müügiarve kuupäev jäi tuvastamata (kasutasin kirja päeva)")
+            : string.IsNullOrWhiteSpace(doc.InvoiceNumber) ? FilterDecision.Review("müügiarve number jäi tuvastamata")
+            : FilterDecision.Include(seller == PartyMatch.ByRegCode ? "müügiarve (müüja registrikood on meie)" : "müügiarve (müüja nimi on meie)");
+
+        return decision with { Direction = InvoiceDirection.Sale };
+    }
+
+    static FilterDecision? OutsidePeriod(InvoiceExtraction doc, MailAttachment source, Period period, out bool hasDate)
+    {
+        hasDate = DateOnly.TryParseExact(doc.InvoiceDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var invoiceDate);
+        var date = hasDate ? invoiceDate : Period.ToTallinnDate(source.Received);
+        return period.Contains(date) ? null : FilterDecision.Skip($"kuupäev {date:yyyy-MM-dd} ei ole perioodis {period.Key}");
+    }
+
+    public enum PartyMatch { ByRegCode, ByName, Unknown, Other }
+
+    public static PartyMatch MatchBuyer(InvoiceExtraction doc, CompanyIdentity us) => Match(doc.BuyerRegCode, doc.BuyerName, us);
+
+    public static PartyMatch MatchSeller(InvoiceExtraction doc, CompanyIdentity us) => Match(doc.SupplierRegCode, doc.SupplierName, us);
 
     /// <summary>
     /// Registrikood on kõige usaldusväärsem. Kui see on dokumendis, otsustab AINULT see –
     /// „Bildermann Ehitus OÜ“ on teine ettevõte, kuigi nimi on sarnane.
     /// </summary>
-    public static BuyerMatch MatchBuyer(InvoiceExtraction doc, CompanyIdentity us)
+    static PartyMatch Match(string? regCodeText, string? name, CompanyIdentity us)
     {
-        var regCode = Digits(doc.BuyerRegCode);
+        var regCode = Digits(regCodeText);
         if (regCode.Length > 0)
-            return regCode == Digits(us.RegCode) ? BuyerMatch.ByRegCode : BuyerMatch.Other;
+            return regCode == Digits(us.RegCode) ? PartyMatch.ByRegCode : PartyMatch.Other;
 
-        if (string.IsNullOrWhiteSpace(doc.BuyerName))
-            return BuyerMatch.Unknown;
+        if (string.IsNullOrWhiteSpace(name))
+            return PartyMatch.Unknown;
 
-        return NormalizeName(doc.BuyerName) == NormalizeName(us.Name) ? BuyerMatch.ByName : BuyerMatch.Other;
+        return NormalizeName(name) == NormalizeName(us.Name) ? PartyMatch.ByName : PartyMatch.Other;
     }
 
     /// <summary>„Bilderman Grupp OÜ“, „BILDERMAN GRUPP O.Ü.“, „Bilderman grupp osaühing“ → „bildermangrupp“.</summary>

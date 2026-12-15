@@ -49,9 +49,10 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
     /// <summary>
     /// Gmaili otsingupäring. after/before tõlgendab Gmail oma ajavööndis, seega võtame
     /// ühe päeva varu mõlemalt poolt ja filtreerime täpse aja järgi koodis.
+    /// „Saadetud“ on sees – sealt tulevad meie müügiarved. Mustandid mitte.
     /// </summary>
     public static string BuildQuery(DateOnly receivedFrom, DateOnly receivedTo) =>
-        $"has:attachment filename:pdf after:{receivedFrom.AddDays(-1):yyyy/MM/dd} before:{receivedTo.AddDays(2):yyyy/MM/dd} -in:sent -in:drafts";
+        $"has:attachment filename:pdf after:{receivedFrom.AddDays(-1):yyyy/MM/dd} before:{receivedTo.AddDays(2):yyyy/MM/dd} -in:drafts";
 
     public async IAsyncEnumerable<MailAttachment> GetPdfAttachmentsAsync(
         DateOnly receivedFrom, DateOnly receivedTo, [EnumeratorCancellation] CancellationToken cancellationToken = default)

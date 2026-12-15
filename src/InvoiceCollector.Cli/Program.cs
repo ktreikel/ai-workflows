@@ -81,7 +81,10 @@ static async Task<int> ExtractAsync(IInvoiceExtractor extractor, Dictionary<stri
     Console.WriteLine(JsonSerializer.Serialize(outcome.Data, Json));
     Console.WriteLine();
     Console.WriteLine($"Ostja vastavus ({CompanyIdentity.Bilderman.Name}): {InvoiceFilter.MatchBuyer(outcome.Data, CompanyIdentity.Bilderman)}");
-    var vat = VatClassifier.Classify(outcome.Data);
+    var direction = InvoiceFilter.MatchSeller(outcome.Data, CompanyIdentity.Bilderman) is InvoiceFilter.PartyMatch.ByRegCode or InvoiceFilter.PartyMatch.ByName
+        ? InvoiceDirection.Sale : InvoiceDirection.Purchase;
+    var vat = VatClassifier.Classify(outcome.Data, direction);
+    Console.WriteLine($"Liik: {(direction == InvoiceDirection.Sale ? "müügiarve" : "ostuarve")}");
     Console.WriteLine($"Käibemaks: {VatClassifier.Label(vat.Treatment)} – {vat.Explanation}");
     PrintUsage(outcome.Model, outcome.Usage, outcome.Duration);
     return 0;
@@ -178,8 +181,9 @@ static async Task<int> CollectAsync(IInvoiceExtractor extractor, ExtractorOption
     PrintGroup("? Vajab sinu otsust (EI ole kirjas)", ConsoleColor.Yellow, result.NeedsReview);
     PrintGroup("· Jäeti välja", ConsoleColor.DarkGray, result.Skipped);
 
-    foreach (var t in DraftComposer.Totals(result.Included))
-        WriteColored(ConsoleColor.Cyan, $"Kokku {t.Currency}: {t.Net:N2} + KM {t.Vat:N2} = {t.Total:N2}");
+    foreach (var direction in new[] { InvoiceDirection.Purchase, InvoiceDirection.Sale })
+        foreach (var t in DraftComposer.Totals(result.Included.Where(d => d.Direction == direction)))
+            WriteColored(ConsoleColor.Cyan, $"{(direction == InvoiceDirection.Sale ? "Müük" : "Ost"),-4} kokku {t.Currency}: {t.Net:N2} + KM {t.Vat:N2} = {t.Total:N2}");
     PrintVat(result.Included);
     PrintUsage(extractorOptions.Model, result.Usage, null, perDocument: result.Documents.Count);
 
@@ -215,7 +219,9 @@ static void PrintGroup(string title, ConsoleColor color, IEnumerable<ProcessedDo
     foreach (var d in list)
     {
         var x = d.Extraction?.Data;
-        var what = x is null ? d.Source.FileName : $"{x.InvoiceDate ?? "?"}  {x.SupplierName ?? "?"}  nr {x.InvoiceNumber ?? "?"}  {x.TotalAmount:N2} {x.Currency}";
+        var kind = d.Direction == InvoiceDirection.Sale ? "MÜÜK " : "";
+        var party = d.Direction == InvoiceDirection.Sale ? x?.BuyerName : x?.SupplierName;
+        var what = x is null ? d.Source.FileName : $"{kind}{x.InvoiceDate ?? "?"}  {party ?? "?"}  nr {x.InvoiceNumber ?? "?"}  {x.TotalAmount:N2} {x.Currency}";
         Console.WriteLine($"   {what}");
         Console.WriteLine($"      ← {d.Decision.Reason} · kiri: „{d.Source.Subject}“ ({d.Source.FileName})");
     }
@@ -225,14 +231,14 @@ static void PrintGroup(string title, ConsoleColor color, IEnumerable<ProcessedDo
 static void PrintVat(IEnumerable<ProcessedDocument> included)
 {
     var rows = included.Where(d => d.Extraction is not null)
-        .Select(d => (d.Extraction!.Data, Vat: VatClassifier.Classify(d.Extraction!.Data))).ToList();
+        .Select(d => (d.Extraction!.Data, Vat: VatClassifier.Classify(d.Extraction!.Data, d.Direction))).ToList();
     if (rows.Count == 0)
         return;
 
     Console.WriteLine();
     Console.WriteLine("Käibemaks (soovitus):");
     foreach (var v in VatClassifier.Summarize(rows))
-        Console.WriteLine($"   {VatClassifier.Label(v.Treatment),-34} {v.Count,2} tk  ilma KM-ta {v.Net,10:N2}  sisend-KM {v.InputVat,9:N2}  pöörd-KM {v.ReverseChargeVat,9:N2} {v.Currency}");
+        Console.WriteLine($"   {VatClassifier.Label(v.Treatment),-34} {v.Count,2} tk  ilma KM-ta {v.Net,10:N2}  müügi-KM {v.OutputVat,9:N2}  sisend-KM {v.InputVat,9:N2}  pöörd-KM {v.ReverseChargeVat,9:N2} {v.Currency}");
     foreach (var (data, vat) in rows.Where(r => r.Vat.NeedsAttention))
         WriteColored(ConsoleColor.Yellow, $"   ! {data.SupplierName} nr {data.InvoiceNumber}: {vat.Explanation}");
     Console.WriteLine();

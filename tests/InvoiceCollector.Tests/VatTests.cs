@@ -124,6 +124,33 @@ public class VatClassifierTests
     }
 }
 
+public class SaleVatTests
+{
+    [Fact]
+    public void Sale_with_vat_has_output_vat()
+    {
+        var line = VatClassifier.Classify(Invoice(total: 1860m), InvoiceDirection.Sale);
+
+        Assert.Equal(VatTreatment.SaleWithVat, line.Treatment);
+        Assert.Equal(360m, line.OutputVat);
+        Assert.Null(line.InputVat);
+        Assert.False(line.NeedsAttention);
+    }
+
+    [Fact]
+    public void Sale_without_vat_needs_attention()
+    {
+        var x = Invoice(total: 1500m);
+        x.VatAmount = 0;
+        x.NetAmount = 1500m;
+
+        var line = VatClassifier.Classify(x, InvoiceDirection.Sale);
+
+        Assert.Equal(VatTreatment.SaleWithoutVat, line.Treatment);
+        Assert.True(line.NeedsAttention);
+    }
+}
+
 public class VatCsvTests
 {
     static string Csv(params (InvoiceExtraction, string)[] rows)
@@ -139,7 +166,8 @@ public class VatCsvTests
         var lines = Csv((Invoice(total: 1240m), "a.pdf")).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(2, lines.Length);
-        Assert.StartsWith("Kuupäev;Tarnija;", lines[0]);
+        Assert.StartsWith("Liik;Kuupäev;Tarnija;Ostja;", lines[0]);
+        Assert.StartsWith("Ost;", lines[1]);
         Assert.Contains(";1000,00;240,00;1240,00;", lines[1]);
         Assert.EndsWith(";a.pdf", lines[1]);
     }

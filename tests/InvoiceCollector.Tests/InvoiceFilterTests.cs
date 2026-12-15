@@ -80,4 +80,48 @@ public class InvoiceFilterTests
     [Fact]
     public void Missing_total_needs_review() =>
         Assert.Equal(Decision.Review, Decide(Invoice(total: null)).Decision);
+
+    // ── müügiarved ──────────────────────────────────────────────────────────
+
+    static InvoiceExtraction Sale(string? date = "2026-11-20", decimal? total = 1860m, string? number = "B-2026-014") =>
+        Invoice(supplier: "Bilderman grupp OÜ", buyerName: "Klient Näide OÜ", buyerRegCode: "10000008", date: date, total: total, number: number)
+            .WithSupplierRegCode("14827364");
+
+    [Fact]
+    public void Our_own_invoice_to_a_client_is_a_sale()
+    {
+        var decision = Decide(Sale());
+
+        Assert.Equal(Decision.Include, decision.Decision);
+        Assert.Equal(InvoiceDirection.Sale, decision.Direction);
+    }
+
+    [Fact]
+    public void Purchase_is_still_a_purchase() =>
+        Assert.Equal(InvoiceDirection.Purchase, Decide(Invoice()).Direction);
+
+    [Fact]
+    public void Sale_from_another_month_is_skipped() =>
+        Assert.Equal(Decision.Skip, Decide(Sale(date: "2026-12-01")).Decision);
+
+    [Fact]
+    public void Sale_without_number_needs_review() =>
+        Assert.Equal(Decision.Review, Decide(Sale(number: null)).Decision);
+
+    [Fact]
+    public void Similar_seller_name_with_other_reg_code_is_not_our_sale()
+    {
+        var doc = Invoice(supplier: "Bilderman grupp OÜ").WithSupplierRegCode("12345678");
+
+        Assert.Equal(InvoiceDirection.Purchase, Decide(doc).Direction);
+    }
+}
+
+static class ExtractionTestExtensions
+{
+    public static InvoiceExtraction WithSupplierRegCode(this InvoiceExtraction x, string regCode)
+    {
+        x.SupplierRegCode = regCode;
+        return x;
+    }
 }

@@ -69,6 +69,29 @@ Nüüd on valikulisi välju 12. `SchemaBudgetTests` jälgib, et nende arv ei kas
 **Iga väli, mida mudelilt küsid, maksab:** tokenid, latentsus, skeemi keerukus ja eksimisvõimalus.
 Küsi ainult seda, mida kood päriselt kasutab.
 
+## Müügiarved
+
+KMD on **müügi KM miinus ostu KM**. Müügiarved saadad sa ise Gmailist, seega otsib programm nüüd ka
+kaustast **Saadetud**. Arve suuna otsustab kood (`InvoiceFilter.MatchSeller`):
+
+- **müüja registrikood on meie** (või nimi, kui koodi pole) → müügiarve,
+- muidu ostuarve nagu enne (ostja peab olema meie).
+
+Samad reeglid kehtivad registrikoodi eelistamise kohta: „Bilderman grupp OÜ“ **teise** registrikoodiga
+müüjana ei ole meie müük.
+
+Müügiarve käibemaks (`VatClassifier.ClassifySale`):
+
+| Arvel KM | Käsitlus |
+|---|---|
+| on | **Müük KM-iga** → käibemaks tasumisele |
+| pole | **Müük KM-ita** → 0% käive (välismaale) või maksuvaba – **kontrolli** |
+
+Ostja riiki skeem ei küsi (valikuliste väljade eelarve!). Kui hakkad müüma EL-i ettevõtetele,
+on see järgmine fakt, mille mudelilt küsida – ja siis tuleb ka mõni muu väli eemaldada või kohustuslikuks teha.
+
+Kiri raamatupidajale on nüüd kahes osas (ostuarved, müügiarved) ja CSV-s on veerg **Liik**.
+
 ## 3. Mida raamatupidaja saab
 
 Kirjas on lisaks arvete tabelile käibemaksu kokkuvõte käsitluse ja valuuta kaupa.

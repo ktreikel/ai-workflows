@@ -30,14 +30,22 @@ public enum Decision
     Skip,
 }
 
+/// <summary>Ostuarve (meie maksame) või müügiarve (meie esitasime kliendile).</summary>
+public enum InvoiceDirection { Purchase, Sale }
+
 public sealed record FilterDecision(Decision Decision, string Reason)
 {
+    public InvoiceDirection Direction { get; init; } = InvoiceDirection.Purchase;
+
     public static FilterDecision Include(string reason) => new(Decision.Include, reason);
     public static FilterDecision Review(string reason) => new(Decision.Review, reason);
     public static FilterDecision Skip(string reason) => new(Decision.Skip, reason);
 }
 
 /// <summary>Üks töödeldud PDF: kust tuli, mida mudel luges, mida kood otsustas.</summary>
-public sealed record ProcessedDocument(MailAttachment Source, ExtractionOutcome? Extraction, FilterDecision Decision, string? Error = null);
+public sealed record ProcessedDocument(MailAttachment Source, ExtractionOutcome? Extraction, FilterDecision Decision, string? Error = null)
+{
+    public InvoiceDirection Direction => Decision.Direction;
+}
 
 public sealed class InvoiceExtractionException(string message, Exception? inner = null) : Exception(message, inner);

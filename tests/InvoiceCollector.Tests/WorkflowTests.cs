@@ -124,6 +124,24 @@ public class CollectorServiceTests
     }
 
     [Fact]
+    public async Task Sales_invoices_go_to_their_own_section()
+    {
+        var sale = Invoice(supplier: "Bilderman grupp OÜ", buyerName: "Klient Näide OÜ", buyerRegCode: "10000008", number: "B-1", total: 1860m);
+        sale.SupplierRegCode = "14827364";
+        var service = new InvoiceCollectorService(
+            new FakeMailSource(Mail("ost.pdf"), Mail("muuk.pdf")),
+            new FakeExtractor(new() { ["ost.pdf"] = Invoice(), ["muuk.pdf"] = sale }),
+            new CollectorOptions { Company = Us, AccountantEmail = "rp@naide.ee" });
+
+        var result = await service.CollectAsync(November, today: new DateOnly(2026, 12, 15));
+
+        Assert.Equal(InvoiceDirection.Sale, result.Included.Single(d => d.Source.FileName == "muuk.pdf").Direction);
+        Assert.Equal("Bilderman grupp OÜ ostu- ja müügiarved – november 2026", result.Draft!.Subject);
+        Assert.Contains(result.Draft.Attachments.OfType<MimePart>(), a => a.FileName == "2026-11-05 müük Klient Näide OÜ B-1.pdf");
+        Assert.Contains("Müügiarved (1 tk)", result.Draft.TextBody);
+    }
+
+    [Fact]
     public async Task No_draft_when_nothing_is_included()
     {
         var service = new InvoiceCollectorService(
@@ -142,7 +160,7 @@ public class GmailHelperTests
     [Fact]
     public void Query_searches_pdf_attachments_with_a_day_of_margin() =>
         Assert.Equal(
-            "has:attachment filename:pdf after:2026/10/31 before:2026/12/12 -in:sent -in:drafts",
+            "has:attachment filename:pdf after:2026/10/31 before:2026/12/12 -in:drafts",
             GmailClient.BuildQuery(new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 10)));
 
     [Fact]
