@@ -6,7 +6,7 @@ või midagi, mida peab kontrollima. KMD koostab ja esitab endiselt raamatupidaja
 
 ```
 PDF ──► Claude loeb FAKTE ─────────────► VatClassifier (KOOD) ──► CSV-manus + kokkuvõte kirjas
-        riik, KMKR, KM summa ja määr,     sisendkäibemaks?          raamatupidaja kontrollib
+        riik, KMKR, KM summa,             sisendkäibemaks?          raamatupidaja kontrollib
         „reverse charge“ märge            pöördmaksustamine?        ja esitab KMD
                                           välisriigi KM?
 ```
@@ -51,6 +51,24 @@ märge. Kas pöördmaksustamine kehtib, otsustab kood. Mudelilt otsustamist ei k
 2. reegli muutus (nt uus KM määr) on üks koodirida, mitte prompti ümberkirjutamine ja uus eval,
 3. raamatupidaja näeb CSV-s iga rea **selgitust**: miks just see käsitlus.
 
+### Õppetund: „400 Schema is too complex“
+
+Esimene versioon lisas skeemi 4 uut välja. Selle järel kukkusid **kõik** päringud veaga
+`400 Schema is too complex`. Struktureeritud väljundi skeem kompileeritakse API poolel grammatikaks,
+mis piirab mudeli väljundit. Iga **valikuline** (C#-is nullable) väli teeb grammatika suuremaks.
+Anthropicu dokumentatsioonis on piirid ühe päringu peale kokku: 24 valikulist parameetrit ja
+16 union-tüüpi parameetrit. Grammatika suurusel on ka sisemine piir, mis võib täis saada juba enne neid.
+
+Lahendus ei olnud lisada veel üks katse-eksitus kordus, vaid **küsida mudelilt vähem**:
+
+- `DueDate`, `BuyerVatNumber` – koodis polnud kasutust → eemaldatud,
+- `VatRate` – arvutatakse summadest (`VatCsv.Rate`), mudelilt pole vaja küsida,
+- `Notes` – kohustuslik tekst (`""` kui pole midagi), mitte nullable.
+
+Nüüd on valikulisi välju 12. `SchemaBudgetTests` jälgib, et nende arv ei kasvaks märkamatult.
+**Iga väli, mida mudelilt küsid, maksab:** tokenid, latentsus, skeemi keerukus ja eksimisvõimalus.
+Küsi ainult seda, mida kood päriselt kasutab.
+
 ## 3. Mida raamatupidaja saab
 
 Kirjas on lisaks arvete tabelile käibemaksu kokkuvõte käsitluse ja valuuta kaupa.
@@ -83,8 +101,9 @@ Kui see kukub, vaata kõigepealt, kumb eksis: kas mudel luges fakti valesti või
 
 ### 🧩 3.1 Sõiduauto 50%
 Sõiduautoga seotud kuludelt (kütus, remont, liising) arvatakse sisendkäibemaksust üldjuhul maha 50%.
-1. Lisa `InvoiceExtraction`-isse fakt, mida mudel saab arvelt lugeda. Näiteks `bool? VehicleRelated`
-   (kirjelduses: kütus, autoremont, rehvid, liising).
+1. Lisa `InvoiceExtraction`-isse fakt, mida mudel saab arvelt lugeda. Näiteks `bool VehicleRelated`
+   (kirjelduses: kütus, autoremont, rehvid, liising). Tee see **kohustuslikuks** (mitte `bool?`), siis ei kasva
+   valikuliste väljade arv (vt `SchemaBudgetTests`).
 2. Lisa reegel `VatClassifier.Classify`-sse (koht on märgitud): sisendkäibemaks × 0,5 ja selgitus.
 3. Lisa test `VatClassifierTests`-i.
 4. Lisa `tools/make_eval_invoices.py`-sse tanklaarve ja `expected.json`-isse oodatud käsitlus.

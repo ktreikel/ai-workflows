@@ -28,7 +28,7 @@ public static class VatCsv
             [
                 x.InvoiceDate, x.SupplierName, vat.Country, x.SupplierRegCode, x.SupplierVatNumber, x.InvoiceNumber,
                 x.DocumentType.ToString(), vat.Currency,
-                Num(x.NetAmount), Num(x.VatAmount), Num(x.TotalAmount), Num(x.VatRate),
+                Num(x.NetAmount), Num(x.VatAmount), Num(x.TotalAmount), Rate(x),
                 VatClassifier.Label(vat.Treatment), Num(vat.InputVat), Num(vat.ReverseChargeVat),
                 vat.NeedsAttention ? "JAH" : "", vat.Explanation, file,
             ]);
@@ -38,6 +38,10 @@ public static class VatCsv
     }
 
     static string? Num(decimal? value) => value?.ToString("0.00", Estonian);
+
+    /// <summary>KM määr arvutatakse summadest (mudelilt ei küsita – üks valikuline väli vähem).</summary>
+    static string? Rate(InvoiceExtraction x) =>
+        x is { NetAmount: { } net and not 0, VatAmount: { } vat } ? Math.Round(vat / net * 100).ToString("0", Estonian) + "%" : null;
 
     static void AppendRow(StringBuilder sb, IEnumerable<string?> fields)
     {

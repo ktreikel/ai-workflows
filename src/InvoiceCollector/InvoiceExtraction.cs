@@ -33,6 +33,9 @@ public enum DocumentType
     Other,
 }
 
+// NB! Iga nullable väli on skeemis VALIKULINE ja valikulised väljad teevad skeemi
+// API jaoks keerukaks („400 Schema is too complex“). Hoia neid ≤ 12 – vt SchemaBudgetTests.
+// Uus väli? Mõtle, kas kood seda päriselt kasutab. Kui ei, ära lisa.
 [SchemaClass("Dokumendist loetud andmed. Ainult see, mis dokumendis päriselt kirjas on.")]
 public sealed class InvoiceExtraction
 {
@@ -56,17 +59,11 @@ public sealed class InvoiceExtraction
     [SchemaProperty("Ostja registrikood, kui on.")]
     public string? BuyerRegCode { get; set; }
 
-    [SchemaProperty("Ostja KMKR/VAT number, kui on (nt EE102030405).")]
-    public string? BuyerVatNumber { get; set; }
-
     [SchemaProperty("Arve või dokumendi number.")]
     public string? InvoiceNumber { get; set; }
 
     [SchemaProperty("Arve kuupäev.", Format = StringFormat.Date)]
     public string? InvoiceDate { get; set; }
-
-    [SchemaProperty("Maksetähtaeg.", Format = StringFormat.Date)]
-    public string? DueDate { get; set; }
 
     [SchemaProperty("Valuuta ISO 4217 koodina (EUR, USD …).")]
     public string? Currency { get; set; }
@@ -77,15 +74,12 @@ public sealed class InvoiceExtraction
     [SchemaProperty("Käibemaksu summa. Kreeditarvel negatiivne.")]
     public decimal? VatAmount { get; set; }
 
-    [SchemaProperty("Käibemaksumäär protsentides (24, 13, 9, 0). Kui arvel on mitu määra, jäta tühjaks ja kirjuta märkusesse.")]
-    public decimal? VatRate { get; set; }
-
     [SchemaProperty("Tasumisele kuuluv kogusumma koos käibemaksuga. Kreeditarvel negatiivne.")]
     public decimal? TotalAmount { get; set; }
 
     [SchemaProperty("true, kui arvel on märge pöördmaksustamise kohta („Reverse charge“, „pöördmaksustamine“, „VAT to be accounted for by the recipient“, „Article 196“).")]
     public bool ReverseChargeMentioned { get; set; }
 
-    [SchemaProperty("Lühike märkus, kui midagi oli ebaselge (loetamatu, mitu võimalikku summat…). Muidu tühi.")]
-    public string? Notes { get; set; }
+    [SchemaProperty("Lühike märkus, kui midagi oli ebaselge (loetamatu, mitu KM määra, mitu võimalikku summat…). Muidu tühi string.")]
+    public string Notes { get; set; } = "";
 }
