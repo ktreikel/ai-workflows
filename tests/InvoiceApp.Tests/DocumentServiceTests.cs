@@ -226,6 +226,23 @@ public class SqliteTests
     }
 
     [Fact]
+    public async Task Migrations_create_the_same_schema_as_the_model()
+    {
+        // Rakendus loob andmebaasi migratsioonidest (mitte EnsureCreated). Kui keegi muudab Entities.cs
+        // ja unustab migratsiooni teha, kukub see test – mitte kasutaja programm.
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+
+        await db.Database.MigrateAsync();
+
+        Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
+        Assert.False(db.Database.HasPendingModelChanges(), "Mudel muutus, aga migratsioon puudub – käivita GitHubis „EF migratsioon“.");
+        Assert.Equal(0, await db.Documents.CountAsync());
+    }
+
+    [Fact]
     public void Schema_has_unique_file_index()
     {
         using var factory = new SqliteDbFactory();
