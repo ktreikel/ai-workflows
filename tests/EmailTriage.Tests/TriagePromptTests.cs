@@ -22,3 +22,18 @@ public class TriagePromptTests
         Assert.Contains("<received>2026-12-15 09:30 +02:00</received>", TriagePrompt.FormatEmail(email));
     }
 }
+
+public class TriagePromptSchemaTests
+{
+    [Fact]
+    public void Prompt_describes_every_schema_category()
+    {
+        // Prompt ja skeem peavad olema üks tõde: iga enum-väärtus (snake_case, nagu mudel seda näeb)
+        // peab olema promptis kirjeldatud.
+        foreach (var category in Enum.GetValues<EmailCategory>())
+        {
+            var wire = System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(category.ToString());
+            Assert.Contains(wire, TriagePrompt.SystemPrompt);
+        }
+    }
+}
