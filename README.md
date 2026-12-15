@@ -55,6 +55,14 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
 7. Kuu vaates **Saada raamatupidajale**: rakendus teeb kirja (arved, kokkuvõte, CSV) **mustandina** Gmaili
    või Outlooki või annab `.eml` faili, mis avaneb Outlookis/Windows Mailis saatmata kirjana. Saadad ise.
 
+8. **Pank:** lae internetipangast kuu väljavõte XML-ina (LHV: Konto väljavõte → vorming XML). Programm seob iga rea
+   arve, maksu, pangatasu või inimesega. Kindlad pakkumised kinnitad ühe klõpsuga, ülejäänud valid ise
+   (palk, dividend, kuluhüvitis, km-hüvitis, omaniku laen, isiklik ost). Puuduvat arvet saab pangarealt otsida postist.
+9. **Palk ja TSD:** lisa lehel *Inimesed* töötajad. Programm arvutab palgamaksud, dividendi ja erisoodustuste maksud,
+   kontrollib, et pangas makstud netopalk klapib, ja näitab täpselt, mida e-MTA-sse sisestada ja kui palju maksukontole kanda.
+10. **Kuu sulgemine:** kuu lehe ülaosas on kontrollnimekiri: väljavõte, selgitatud pangaread, kinnitatud arved, KMD, TSD,
+    tasumise summad ja tähtajad. Kui kõik on linnukesega, on kuu valmis.
+
 **Valuuta:** muus valuutas arve summad teisendatakse eurodeks **Euroopa Keskpanga (EKP)** kursiga arve kuupäeval
 (nädalavahetusel ja pühadel viimane avaldatud kurss). Kursid tulevad EKP avalikust andmeportaalist
 `data-api.ecb.europa.eu` ja jäävad andmebaasi alles. Algne summa ja kurss on näha CSV selgituses.
@@ -109,6 +117,9 @@ src/InvoiceCollector/        arvete tuum
   Gmail/GmailClient.cs       PDF-manuste otsing ja mustandi loomine
   Outlook/OutlookClient.cs   sama Microsoft Graphiga (Outlook, Microsoft 365)
   Currency/EcbExchangeRates.cs  EKP euro kursid
+  Bank/Camt053Reader.cs      pangaväljavõte (ISO 20022 camt.053)
+  Bank/BankMatcher.cs        pangarea sidumine arve või inimesega (reeglid, mitte AI)
+  Payroll/EstonianTax.cs     palgamaksud, erisoodustus, dividend, km-hüvitis (2026, 2027)
 src/InvoiceCollector.Cli/    käsurida: extract, eval, collect
 src/InvoiceApp/              rakendus (Blazor Server + SQLite), allalaaditav Arved.exe
 evals/                       näidisandmed (kõik väljamõeldud) + oodatud vastused
