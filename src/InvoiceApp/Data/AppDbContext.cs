@@ -8,6 +8,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 {
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<ExchangeRateEntry> ExchangeRates => Set<ExchangeRateEntry>();
 
     /// <summary>
     /// SQLite ei oska DateTimeOffset'i järgi sorteerida ega võrrelda. Salvestame selle arvuna
@@ -39,6 +40,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.GoogleTokenProtected).HasMaxLength(4000);
             e.Property(x => x.GoogleAccountEmail).HasMaxLength(320);
             e.Property(x => x.GmailKeywords).HasMaxLength(2000);
+            e.Property(x => x.AccountantEmail).HasMaxLength(320);
+            e.Property(x => x.MicrosoftClientId).HasMaxLength(64);
+            e.Property(x => x.MicrosoftTokenProtected).HasMaxLength(8000);
+            e.Property(x => x.MicrosoftAccountEmail).HasMaxLength(320);
+        });
+
+        builder.Entity<ExchangeRateEntry>(e =>
+        {
+            e.HasKey(x => new { x.Currency, x.Date });
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Rate).HasPrecision(18, 6);
         });
 
         builder.Entity<AppUser>()
@@ -62,6 +74,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.GmailMessageId).HasMaxLength(100);
             e.Property(x => x.Model).HasMaxLength(100);
             e.Property(x => x.StatusReason).HasMaxLength(1000);
+            e.Property(x => x.EurRate).HasPrecision(18, 6);
 
             // Enumid tekstina – andmebaasis loetav ja ei lähe katki, kui enumi järjekord muutub.
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);

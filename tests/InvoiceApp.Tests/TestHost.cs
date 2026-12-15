@@ -12,6 +12,7 @@ sealed class TestHost : IDisposable
     public readonly IDbContextFactory<AppDbContext> Db;
     public readonly ExtractionQueue Queue = new();
     public readonly FakeExtractor Extractor = new();
+    public readonly FakeRates Rates = new();
     public readonly IFileStore Files;
     public readonly DocumentService Documents;
     public readonly DocumentProcessor Processor;
@@ -24,8 +25,8 @@ sealed class TestHost : IDisposable
     {
         Db = sqlite ? new SqliteDbFactory() : new TestDbFactory(Guid.NewGuid().ToString());
         Files = new LocalFileStore(FilesRoot);
-        Documents = new DocumentService(Db, Files, Queue, TimeProvider.System);
-        Processor = new DocumentProcessor(Db, Files, new FakeExtractorFactory(Extractor));
+        Documents = new DocumentService(Db, Files, Queue, TimeProvider.System, Rates);
+        Processor = new DocumentProcessor(Db, Files, new FakeExtractorFactory(Extractor), Rates);
 
         using var db = Db.CreateDbContext();
         db.Organizations.AddRange(
@@ -71,6 +72,15 @@ sealed class SqliteDbFactory : IDbContextFactory<AppDbContext>, IDisposable
     public AppDbContext CreateDbContext() => new(_options);
 
     public void Dispose() => _connection.Dispose();
+}
+
+/// <summary>Võlts-EKP: USD kurss 1,08 kõigil päevadel; Offline = võrk maas.</summary>
+sealed class FakeRates : IExchangeRates
+{
+    public bool Offline { get; set; }
+
+    public Task<InvoiceCollector.Currency.ExchangeRate?> GetAsync(string currency, DateOnly date, CancellationToken ct = default) =>
+        Task.FromResult(Offline || currency != "USD" ? null : new InvoiceCollector.Currency.ExchangeRate("USD", date, 1.08m));
 }
 
 sealed class FakeExtractorFactory(IInvoiceExtractor extractor) : IExtractorFactory

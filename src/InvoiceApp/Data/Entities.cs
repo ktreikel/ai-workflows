@@ -50,6 +50,14 @@ public sealed class Organization
     /// <summary>Gmaili otsingu märksõnad, üks rea kohta. null = vaikimisi märksõnad.</summary>
     public string? GmailKeywords { get; set; }
 
+    /// <summary>Kellele kuu arved saadetakse (mustandina – saadab kasutaja ise).</summary>
+    public string? AccountantEmail { get; set; }
+
+    /// <summary>Microsofti (Outlook) rakenduse ID kasutaja enda Entra ID registreeringust.</summary>
+    public string? MicrosoftClientId { get; set; }
+    public string? MicrosoftTokenProtected { get; set; }
+    public string? MicrosoftAccountEmail { get; set; }
+
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
 }
 
@@ -94,7 +102,7 @@ public enum DocumentStatus
     Failed,
 }
 
-public enum DocumentSource { Upload, Gmail }
+public enum DocumentSource { Upload, Gmail, Outlook }
 
 /// <summary>Üks PDF ja sellest loetud (ning inimese parandatud) andmed.</summary>
 public sealed class Document
@@ -131,6 +139,18 @@ public sealed class Document
     public long OutputTokens { get; set; }
 
     public DateTimeOffset? ConfirmedAt { get; set; }
+
+    /// <summary>EKP kurss (1 EUR = X valuutat) arve kuupäeval, kui arve pole eurodes. null = kurss puudub veel.</summary>
+    public decimal? EurRate { get; set; }
+    public DateOnly? EurRateDate { get; set; }
+}
+
+/// <summary>EKP päevakursside vahemälu – avalikud andmed, kõigile ettevõtetele ühised.</summary>
+public sealed class ExchangeRateEntry
+{
+    public required string Currency { get; set; }
+    public DateOnly Date { get; set; }
+    public decimal Rate { get; set; }
 }
 
 /// <summary>Sama sisu mis InvoiceExtraction, aga andmebaasi jaoks (kuupäev DateOnly, mitte tekst).</summary>

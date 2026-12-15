@@ -30,6 +30,17 @@ public sealed class OrganizationSettings(IDbContextFactory<AppDbContext> dbFacto
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task SetAccountantEmailAsync(Guid organizationId, string? email, CancellationToken ct = default)
+    {
+        var e = email?.Trim();
+        if (!string.IsNullOrEmpty(e) && !MimeKit.MailboxAddress.TryParse(e, out _))
+            throw new InvalidOperationException("Vigane e-posti aadress.");
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var org = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
+        org.AccountantEmail = string.IsNullOrEmpty(e) ? null : e;
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Salvesta (või tühja väärtusega kustuta) Claude'i API võti.</summary>
     public async Task SetApiKeyAsync(Guid organizationId, string? apiKey, CancellationToken ct = default)
     {

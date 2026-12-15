@@ -23,7 +23,8 @@ namespace InvoiceApp.Services;
 /// </summary>
 public sealed class GoogleConnection(IDbContextFactory<AppDbContext> dbFactory, IDataProtectionProvider protection)
 {
-    public static readonly string[] Scopes = [GmailService.Scope.GmailReadonly];
+    /// <summary>Lugemine (import) + mustandid (kiri raamatupidajale). Saatmist kood ei tee kunagi.</summary>
+    public static readonly string[] Scopes = [GmailService.Scope.GmailReadonly, GmailService.Scope.GmailCompose];
 
     public static readonly string[] DefaultKeywords = ["arve", "invoice", "kviitung", "receipt", "kreeditarve"];
 
@@ -111,6 +112,14 @@ public sealed class GoogleConnection(IDbContextFactory<AppDbContext> dbFactory, 
 
         await UpdateAsync(organizationId, org => org.GoogleAccountEmail = email, ct);
         return email;
+    }
+
+    /// <summary>Kas olemasolev ühendus lubab mustandeid? (Varem ühendatud ainult lugemisõigusega.)</summary>
+    public async Task<bool> CanCreateDraftsAsync(Guid organizationId, CancellationToken ct = default)
+    {
+        var flow = await CreateFlowAsync(organizationId, ct);
+        var token = flow is null ? null : await flow.LoadTokenAsync(organizationId.ToString(), ct);
+        return token?.Scope?.Contains("gmail.compose", StringComparison.Ordinal) == true;
     }
 
     /// <summary>Gmaili klient või null, kui ühendus puudub.</summary>

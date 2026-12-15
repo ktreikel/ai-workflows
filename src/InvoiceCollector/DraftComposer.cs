@@ -15,8 +15,12 @@ public static class DraftComposer
         Period period,
         CompanyIdentity company,
         string to,
-        string? from = null)
+        string? from = null,
+        Func<ProcessedDocument, (InvoiceExtraction Eur, VatLine Vat)>? vatOf = null)
     {
+        // Vaikimisi: käibemaks arve enda andmetest. Rakendus annab siia EUR-iks teisendatud andmed + kursi selgituse.
+        vatOf ??= d => (d.Extraction!.Data, VatClassifier.Classify(d.Extraction!.Data, d.Direction));
+
         var message = new MimeMessage();
         if (from is not null)
             message.From.Add(MailboxAddress.Parse(from));
@@ -33,8 +37,9 @@ public static class DraftComposer
 
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = rows.Select(d => UniqueFileName(d, usedNames)).ToList();
-        var vat = rows.Select(d => VatClassifier.Classify(d.Extraction!.Data, d.Direction)).ToList();
-        var vatSummary = VatClassifier.Summarize(rows.Select((d, i) => (d.Extraction!.Data, vat[i])));
+        var eurVat = rows.Select(vatOf).ToList();
+        var vat = eurVat.Select(v => v.Vat).ToList();
+        var vatSummary = VatClassifier.Summarize(eurVat.Select(v => (v.Eur, v.Vat)));
 
         var builder = new BodyBuilder
         {
@@ -43,11 +48,12 @@ public static class DraftComposer
         };
 
         for (var i = 0; i < rows.Count; i++)
-            builder.Attachments.Add(files[i], rows[i].Source.Data, ContentType.Parse("application/pdf"));
+            builder.Attachments.Add(files[i], rows[i].Source.Data,
+                ContentType.Parse(files[i].EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "application/xml" : "application/pdf"));
 
         if (rows.Count > 0)
         {
-            var csv = VatCsv.Build(rows.Select((d, i) => (d.Direction, d.Extraction!.Data, vat[i], files[i])));
+            var csv = VatCsv.Build(rows.Select((d, i) => (d.Direction, eurVat[i].Eur, vat[i], files[i])));
             builder.Attachments.Add(CsvFileName(period), csv, ContentType.Parse("text/csv; charset=utf-8"));
         }
 
@@ -172,9 +178,10 @@ public static class DraftComposer
             baseName = Path.GetFileNameWithoutExtension(doc.Source.FileName);
 
         var safe = new string(baseName.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '/' ? '-' : c).ToArray()).Trim();
-        var name = safe + ".pdf";
+        var ext = doc.Source.FileName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? ".xml" : ".pdf";
+        var name = safe + ext;
         for (var i = 2; !used.Add(name); i++)
-            name = $"{safe} ({i}).pdf";
+            name = $"{safe} ({i}){ext}";
         return name;
     }
 }

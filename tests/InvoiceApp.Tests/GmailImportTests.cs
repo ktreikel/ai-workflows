@@ -59,7 +59,7 @@ public class GoogleConnectionTests
     }
 
     [Fact]
-    public async Task Authorization_url_asks_only_for_read_access_and_carries_state()
+    public async Task Authorization_url_asks_for_read_and_drafts_but_not_full_access()
     {
         using var host = new TestHost();
         var google = Create(host);
@@ -68,7 +68,8 @@ public class GoogleConnectionTests
         var url = await google.CreateAuthorizationUrlAsync(Bilderman.Id, "http://127.0.0.1:5180/google/callback", "abc123");
 
         Assert.Contains("gmail.readonly", Uri.UnescapeDataString(url));
-        Assert.DoesNotContain("gmail.compose", Uri.UnescapeDataString(url));
+        Assert.Contains("gmail.compose", Uri.UnescapeDataString(url));          // mustand raamatupidajale
+        Assert.DoesNotContain("https://mail.google.com/", Uri.UnescapeDataString(url));   // täisõigust (kustutamine) ei küsita
         Assert.Contains("state=abc123", url);
         Assert.Contains("access_type=offline", url);
     }

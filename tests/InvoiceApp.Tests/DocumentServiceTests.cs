@@ -346,3 +346,51 @@ public class OrganizationSettingsTests
         Assert.Equal("EE100000001", org.VatNumber);
     }
 }
+
+public class CurrencyTests
+{
+    static InvoiceExtraction UsdService(decimal net = 108m) => new()
+    {
+        DocumentType = DocumentType.Invoice,
+        SupplierName = "Cloud Example Inc.", SupplierCountry = "US",
+        BuyerName = "Bilderman grupp OÜ", BuyerRegCode = "14827364",
+        InvoiceNumber = "INV-1", InvoiceDate = "2026-11-08", Currency = "USD",
+        NetAmount = net, VatAmount = 0, TotalAmount = net, ReverseChargeMentioned = true,
+    };
+
+    [Fact]
+    public async Task Usd_invoice_gets_ecb_rate_and_vat_in_eur()
+    {
+        using var host = new TestHost();
+        var doc = await host.UploadAndProcessAsync(TestHost.Bilderman.Id, "cloud.pdf", UsdService(108m));
+
+        Assert.Equal(1.08m, doc.EurRate);
+        var vat = doc.Vat();
+        Assert.Equal("EUR", vat.Currency);
+        Assert.Equal(24.00m, vat.ReverseChargeVat);          // 108 USD / 1,08 = 100 EUR × 24%
+        Assert.False(vat.NeedsAttention);
+        Assert.Contains("Algselt 108,00 USD", vat.Explanation);
+    }
+
+    [Fact]
+    public async Task Without_rate_invoice_is_left_out_of_the_estimate_and_can_be_refreshed()
+    {
+        using var host = new TestHost();
+        host.Rates.Offline = true;
+        var doc = await host.UploadAndProcessAsync(TestHost.Bilderman.Id, "cloud.pdf", UsdService());
+        await host.Documents.ConfirmAsync(TestHost.Bilderman.Id, doc.Id);
+        var period = Period.Month(2026, 11);
+
+        var before = MonthReport.Build(period, await host.Documents.ListAsync(TestHost.Bilderman.Id, period));
+        Assert.Equal(1, before.NonEurCount);
+        Assert.Equal(0m, before.ReverseChargeVat);
+
+        host.Rates.Offline = false;
+        Assert.Equal(1, await host.Documents.RefreshRatesAsync(TestHost.Bilderman.Id, period));
+
+        var after = MonthReport.Build(period, await host.Documents.ListAsync(TestHost.Bilderman.Id, period));
+        Assert.Equal(0, after.NonEurCount);
+        Assert.Equal(24.00m, after.ReverseChargeVat);
+        Assert.Equal(24.00m, after.InputVat);                // pöördmaksustamine: sama summa maha
+    }
+}

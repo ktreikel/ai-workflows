@@ -67,7 +67,12 @@ builder.Services.AddSingleton<DocumentProcessor>();
 builder.Services.AddSingleton<OrganizationSettings>();
 builder.Services.AddHttpClient(ExtractorFactory.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(3));
 builder.Services.AddSingleton<IExtractorFactory, ExtractorFactory>();
+builder.Services.AddHttpClient(ExchangeRateService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<IExchangeRates, ExchangeRateService>();
 builder.Services.AddSingleton<GoogleConnection>();
+builder.Services.AddHttpClient(MicrosoftConnection.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(2));
+builder.Services.AddSingleton<MicrosoftConnection>();
+builder.Services.AddSingleton<MonthMail>();
 builder.Services.AddHostedService<ExtractionWorker>();
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

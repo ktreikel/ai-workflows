@@ -15,7 +15,7 @@ public sealed record MonthInfo(string Key, int Total, int NeedsAttention);
 /// see on SaaS-i kõige tähtsam reegel. Kasutab DbContext-tehast, sest Blazor Serveri
 /// ühendus elab kaua ja üks DbContext ei tohi nii kaua elada.
 /// </summary>
-public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, IFileStore files, ExtractionQueue queue, TimeProvider clock)
+public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, IFileStore files, ExtractionQueue queue, TimeProvider clock, IExchangeRates rates)
 {
     public const long MaxFileBytes = 10 * 1024 * 1024;
 
@@ -143,12 +143,27 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
 
         doc.Data.CopyFrom(data);
         doc.Direction = direction;
+        await DocumentProcessor.SetRateAsync(doc, rates, ct);
         var natural = data.InvoiceDate ?? Period.ToTallinnDate(doc.ReceivedAt);
         doc.AccountingDate = accountingMonth is { } m && (m.Year, m.Month) != (natural.Year, natural.Month)
             ? new DateOnly(m.Year, m.Month, 1)
             : natural;
         await db.SaveChangesAsync(ct);
         return doc;
+    }
+
+    /// <summary>Proovi uuesti saada kurss arvetele, millel see puudub (nt võrk oli maas).</summary>
+    public async Task<int> RefreshRatesAsync(Guid organizationId, Period period, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var docs = await db.Documents
+            .Where(d => d.OrganizationId == organizationId && d.AccountingDate >= period.From && d.AccountingDate <= period.ToInclusive
+                        && d.Data.Currency != null && d.Data.Currency != "EUR" && d.EurRate == null)
+            .ToListAsync(ct);
+        foreach (var doc in docs)
+            await DocumentProcessor.SetRateAsync(doc, rates, ct);
+        await db.SaveChangesAsync(ct);
+        return docs.Count(d => d.EurRate is not null);
     }
 
     public Task<Document?> ConfirmAsync(Guid organizationId, Guid id, CancellationToken ct = default) =>
@@ -201,7 +216,7 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
 /// Üks dokument Claude'i kaudu: loe → kood otsustab (ost/müük/kõrvale) → salvesta.
 /// Taustatöötaja kutsub seda; testid kutsuvad otse.
 /// </summary>
-public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory, IFileStore files, IExtractorFactory extractors)
+public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory, IFileStore files, IExtractorFactory extractors, IExchangeRates rates)
 {
     static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
@@ -224,6 +239,7 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
 
             var outcome = await extractor.ExtractAsync(attachment, ct);
             Apply(doc, outcome, org.ToIdentity());
+            await SetRateAsync(doc, rates, ct);
             if (doc.Status != DocumentStatus.Rejected && await FindDuplicateAsync(db, doc, ct) is { } original)
             {
                 if (EInvoiceFirstExtractor.IsEInvoice(doc.Model) && !EInvoiceFirstExtractor.IsEInvoice(original.Model)
@@ -270,6 +286,21 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
     /// <summary>Tarnija + arve number + liik (ost/müük). Sama loogika mis käsurea Deduplicatoril.</summary>
     public static string? DuplicateKey(Document doc) =>
         Deduplicator.Key(doc.Data.ToExtraction()) is { } key ? $"{doc.Direction}|{key}" : null;
+
+    /// <summary>EKP kurss arve kuupäeval (või saabumise päeval), kui arve pole eurodes.</summary>
+    public static async Task SetRateAsync(Document doc, IExchangeRates rates, CancellationToken ct)
+    {
+        doc.EurRate = null;
+        doc.EurRateDate = null;
+        if (doc.Data.Currency is not { } currency || currency == "EUR")
+            return;
+        var day = doc.Data.InvoiceDate ?? Period.ToTallinnDate(doc.ReceivedAt);
+        if (await rates.GetAsync(currency, day, ct) is { } rate)
+        {
+            doc.EurRate = rate.Rate;
+            doc.EurRateDate = rate.Date;
+        }
+    }
 
     /// <summary>Mudeli tulemus + koodi otsus dokumendile. Avalik testide jaoks.</summary>
     public static void Apply(Document doc, ExtractionOutcome outcome, CompanyIdentity company)

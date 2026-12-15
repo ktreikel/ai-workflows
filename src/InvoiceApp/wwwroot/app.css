@@ -265,3 +265,7 @@ ul.chips li button { border: 0; background: none; font: inherit; font-size: 1.1r
 .provider span { font-size: .86rem; color: var(--ink-soft); }
 .provider.on { border-color: var(--binding); box-shadow: inset 0 0 0 1.5px var(--binding); background: #f1f7f3; }
 .provider:focus-within { outline: 3px solid var(--carbon); outline-offset: 2px; }
+.actions.send { margin: .5rem 0; }
+.month-card .inline-form { margin: .5rem 0; }
+.mailbox { margin-bottom: 1.25rem; }
+.device-code { font-size: 2rem; font-weight: 800; font-stretch: 80%; letter-spacing: .12em; color: var(--binding); margin: .5rem 0; }

@@ -44,7 +44,42 @@ public static class Mapping
         Notes = d.Notes ?? "",
     };
 
-    public static VatLine Vat(this Document doc) => VatClassifier.Classify(doc.Data.ToExtraction(), doc.Direction);
+    /// <summary>
+    /// Käibemaksu käsitlus EUROdes. Kui arve on muus valuutas ja kurss on teada, teisendatakse summad
+    /// EKP kursiga ja selgitusse lisatakse algne summa ning kurss (raamatupidaja näeb, millest arvutati).
+    /// </summary>
+    public static VatLine Vat(this Document doc)
+    {
+        var line = VatClassifier.Classify(doc.EurData(), doc.Direction);
+        return doc.EurNote() is { } note ? line with { Explanation = $"{line.Explanation} {note}" } : line;
+    }
+
+    /// <summary>Arve andmed eurodes (kui kurss on olemas), muidu algsed.</summary>
+    public static InvoiceExtraction EurData(this Document doc)
+    {
+        var x = doc.Data.ToExtraction();
+        if (doc.Rate() is not { } rate)
+            return x;
+        x.NetAmount = x.NetAmount is { } n ? rate.ToEur(n) : null;
+        x.VatAmount = x.VatAmount is { } v ? rate.ToEur(v) : null;
+        x.TotalAmount = x.TotalAmount is { } t ? rate.ToEur(t) : null;
+        x.Currency = "EUR";
+        return x;
+    }
+
+    public static InvoiceCollector.Currency.ExchangeRate? Rate(this Document doc) =>
+        doc is { EurRate: { } r, EurRateDate: { } d } && doc.Data.Currency is { } c && c != "EUR"
+            ? new InvoiceCollector.Currency.ExchangeRate(c, d, r)
+            : null;
+
+    public static string? EurNote(this Document doc) =>
+        doc.Rate() is { } rate && doc.Data.TotalAmount is { } total
+            ? $"Algselt {total.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("et-EE"))} {rate.Currency}, {rate.Describe()}."
+            : null;
+
+    /// <summary>Kas arve on muus valuutas ja kurss puudub (siis KMD hinnangusse ei lähe).</summary>
+    public static bool NeedsRate(this Document doc) =>
+        doc.Data.Currency is { } c && c != "EUR" && doc.Rate() is null;
 
     /// <summary>Teine pool: ostuarvel tarnija, müügiarvel klient.</summary>
     public static string? Counterparty(this Document doc) =>

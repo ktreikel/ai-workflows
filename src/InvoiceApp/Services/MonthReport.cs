@@ -4,8 +4,8 @@ namespace InvoiceApp.Services;
 
 /// <summary>
 /// Kuu kokkuvõte KINNITATUD dokumentidest: käibemaks käsitluse kaupa ja KMD hinnang.
-/// Hinnang: müügi KM + pöördmaksustatav KM − sisendkäibemaks. Ainult EUR-summad;
-/// muu valuuta tuleb enne eurodeks teisendada (vt NonEurCount).
+/// Hinnang: müügi KM + pöördmaksustatav KM − sisendkäibemaks eurodes. Muus valuutas arved
+/// teisendatakse EKP kursiga arve kuupäeval; kui kurss puudub, on arve NonEurCount'is.
 /// </summary>
 public sealed record MonthReport(
     Period Period,
@@ -34,12 +34,12 @@ public sealed record MonthReport(
             .ToList();
         confirmed = confirmed.Except(duplicates).ToList();
         var rows = confirmed.Select(d => (Document: d, Vat: d.Vat())).ToList();
-        var eur = rows.Where(r => r.Vat.Currency == "EUR").ToList();
+        var eur = rows.Where(r => r.Vat.Currency == "EUR").ToList();   // teisendatud arved on siin juba eurodes
 
         return new MonthReport(
             period,
             rows,
-            VatClassifier.Summarize(rows.Select(r => (r.Document.Data.ToExtraction(), r.Vat))),
+            VatClassifier.Summarize(rows.Select(r => (r.Document.EurData(), r.Vat))),
             OutputVat: eur.Sum(r => r.Vat.OutputVat ?? 0),
             ReverseChargeVat: eur.Sum(r => r.Vat.ReverseChargeVat ?? 0),
             InputVat: eur.Sum(r => r.Vat.InputVat ?? 0),
@@ -50,5 +50,5 @@ public sealed record MonthReport(
     }
 
     /// <summary>Sama CSV, mis raamatupidaja kirjas (VatCsv) – Exceli jaoks.</summary>
-    public byte[] ToCsv() => VatCsv.Build(Rows.Select(r => (r.Document.Direction, r.Document.Data.ToExtraction(), r.Vat, r.Document.FileName)));
+    public byte[] ToCsv() => VatCsv.Build(Rows.Select(r => (r.Document.Direction, r.Document.EurData(), r.Vat, r.Document.FileName)));
 }
