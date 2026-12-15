@@ -57,6 +57,12 @@ catch (Exception ex) when (ex is InvoiceExtractionException or Anthropic.Excepti
     WriteColored(ConsoleColor.Red, $"Viga: {ex.Message}");
     return 1;
 }
+catch (Google.GoogleApiException ex)
+{
+    // Google'i vead on pikad – näita ainult sisulist teadet (nt „Gmail API … is disabled“ koos lingiga).
+    WriteColored(ConsoleColor.Red, $"Gmaili viga ({(int)ex.HttpStatusCode}): {ex.Error?.Message ?? ex.Message}");
+    return 1;
+}
 
 // ── extract: üks PDF ────────────────────────────────────────────────────────
 
