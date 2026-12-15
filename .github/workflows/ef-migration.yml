@@ -1,0 +1,27 @@
+# Loob uue EF Core migratsiooni (kui Data/Entities.cs muutus) ja annab selle artefaktina alla laadida.
+# Käivita: GitHub → Actions → "EF migratsioon" → Run workflow → nimi (nt LisasinValjaXyz).
+name: EF migratsioon
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Migratsiooni nimi (PascalCase)
+        required: true
+
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: dotnet-ef
+        run: dotnet tool install --global dotnet-ef --version "10.*"
+      - name: Loo migratsioon
+        run: dotnet ef migrations add "${{ inputs.name }}" --project src/InvoiceApp --output-dir Data/Migrations
+      - uses: actions/upload-artifact@v6
+        with:
+          name: migrations
+          path: src/InvoiceApp/Data/Migrations/

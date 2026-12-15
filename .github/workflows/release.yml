@@ -1,0 +1,60 @@
+# Allalaaditavad programmid (ei vaja .NET-i ega Dockerit): Windows, macOS, Linux.
+# Uus versioon: git tag v0.1.0 && git push origin v0.1.0  →  GitHub → Releases.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - rid: win-x64
+            os: ubuntu-latest
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: osx-arm64
+            os: macos-latest   # macOS programm peab olema allkirjastatud macOS-is (ad-hoc)
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: >
+          dotnet publish src/InvoiceApp/InvoiceApp.csproj -c Release -r ${{ matrix.rid }}
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None -o publish/Arved
+
+      - name: Zip
+        run: |
+          cp README.md LICENSE publish/Arved/
+          rm -f publish/Arved/appsettings.Development.json
+          cd publish && zip -qr ../Arved-${{ matrix.rid }}.zip Arved
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Arved-${{ matrix.rid }}
+          path: Arved-${{ matrix.rid }}.zip
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/*.zip --repo "${{ github.repository }}" --title "Arved ${{ github.ref_name }}" --generate-notes

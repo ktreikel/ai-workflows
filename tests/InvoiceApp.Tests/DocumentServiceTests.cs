@@ -196,19 +196,73 @@ public class MappingTests
     }
 }
 
-public class DatabaseModelTests
+public class SqliteTests
 {
+    // Need testid jooksevad PÄRIS SQLite'iga (mälus). EF InMemory ei tõlgi päringuid SQL-iks –
+    // nt DateTimeOffset'i järgi sorteerimine kukub SQLite'is, aga InMemory's mitte.
+
     [Fact]
-    public void Postgres_model_builds_without_a_database()
+    public async Task Queries_translate_to_sqlite()
     {
-        // Npgsql pakkuja + skeemi SQL ilma ühenduseta: püüab kinni vead mudelis (tüübid, võtmed, omatud tüübid).
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql("Host=localhost;Database=x").Options;
-        using var db = new AppDbContext(options);
+        using var host = new TestHost(sqlite: true);
+        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "ost.pdf", Invoices.Purchase());
+
+        Assert.Single(await host.Documents.ListOpenAsync(Bilderman.Id));      // ORDER BY UploadedAt (DateTimeOffset)
+        Assert.Single(await host.Documents.ListAsync(Bilderman.Id, Period.Month(2026, 11)));  // DateOnly vahemik
+        Assert.Single(await host.Documents.MonthsAsync(Bilderman.Id));
+        Assert.Equal(1240m, (await host.Documents.GetAsync(Bilderman.Id, doc.Id))!.Data.TotalAmount);
+    }
+
+    [Fact]
+    public async Task Database_refuses_the_same_file_twice_in_one_organization()
+    {
+        using var host = new TestHost(sqlite: true);
+        await host.Documents.UploadAsync(Bilderman.Id, "a.pdf", Pdf("sama"), DocumentSource.Upload);
+
+        await using var db = host.Db.CreateDbContext();
+        db.Documents.Add(new Document { OrganizationId = Bilderman.Id, FileName = "b.pdf", Sha256 = (await db.Documents.FirstAsync()).Sha256, StoragePath = "x" });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public void Schema_has_unique_file_index()
+    {
+        using var factory = new SqliteDbFactory();
+        using var db = factory.CreateDbContext();
 
         var sql = db.Database.GenerateCreateScript();
 
-        Assert.Contains("\"Documents\"", sql);
-        Assert.Contains("\"Data_TotalAmount\" numeric(18,2)", sql);
-        Assert.Contains("CREATE UNIQUE INDEX", sql);
+        Assert.Contains("CREATE UNIQUE INDEX \"IX_Documents_OrganizationId_Sha256\"", sql);
+    }
+}
+
+public class OrganizationSettingsTests
+{
+    [Fact]
+    public async Task Api_key_is_stored_encrypted_and_only_hint_is_visible()
+    {
+        using var host = new TestHost();
+        var settings = new OrganizationSettings(host.Db, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+
+        await settings.SetApiKeyAsync(Bilderman.Id, "sk-ant-test-1234567890AbCd");
+        var org = (await settings.GetAsync(Bilderman.Id))!;
+
+        Assert.DoesNotContain("1234567890", org.AnthropicApiKeyProtected);   // andmebaasis pole lahtist võtit
+        Assert.Equal("…AbCd", org.AnthropicApiKeyHint);
+        Assert.Equal("sk-ant-test-1234567890AbCd", settings.GetApiKey(org));
+    }
+
+    [Fact]
+    public async Task Company_change_affects_who_we_are()
+    {
+        using var host = new TestHost();
+        var settings = new OrganizationSettings(host.Db, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+
+        await settings.UpdateCompanyAsync(Bilderman.Id, "Uus Nimi OÜ", "10000001", "ee100000001");
+        var org = (await settings.GetAsync(Bilderman.Id))!;
+
+        Assert.Equal("Uus Nimi OÜ", org.Name);
+        Assert.Equal("EE100000001", org.VatNumber);
     }
 }

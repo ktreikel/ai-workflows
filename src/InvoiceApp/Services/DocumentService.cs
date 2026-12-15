@@ -173,7 +173,7 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
 /// Üks dokument Claude'i kaudu: loe → kood otsustab (ost/müük/kõrvale) → salvesta.
 /// Taustatöötaja kutsub seda; testid kutsuvad otse.
 /// </summary>
-public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory, IFileStore files, IServiceProvider services)
+public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory, IFileStore files, IExtractorFactory extractors)
 {
     static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
@@ -188,9 +188,9 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
 
         try
         {
-            // Ekstraktor võetakse siin, mitte konstruktoris: kui ANTHROPIC_API_KEY puudub,
-            // läheb dokument olekusse Failed selge veaga, rakendus ise ei kuku.
-            var extractor = services.GetRequiredService<IInvoiceExtractor>();
+            // Iga ettevõte oma API võtmega. Kui võti puudub, läheb dokument olekusse Failed
+            // selge veaga („lisa see lehel Seaded“) – rakendus ise ei kuku, „Loe uuesti“ proovib hiljem.
+            var extractor = extractors.Create(org);
             var data = await files.ReadAsync(doc.StoragePath, ct);
             var attachment = new MailAttachment(doc.GmailMessageId ?? doc.Id.ToString(), "", "", doc.ReceivedAt, doc.FileName, data);
 

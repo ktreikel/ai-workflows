@@ -1,7 +1,7 @@
 using InvoiceApp.Data;
 using InvoiceApp.Services;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace InvoiceApp.Tests;
 
@@ -9,7 +9,7 @@ namespace InvoiceApp.Tests;
 sealed class TestHost : IDisposable
 {
     public readonly string FilesRoot = Path.Combine(Path.GetTempPath(), "invoiceapp-tests", Guid.NewGuid().ToString("N"));
-    public readonly TestDbFactory Db = new(Guid.NewGuid().ToString());
+    public readonly IDbContextFactory<AppDbContext> Db;
     public readonly ExtractionQueue Queue = new();
     public readonly FakeExtractor Extractor = new();
     public readonly IFileStore Files;
@@ -19,12 +19,13 @@ sealed class TestHost : IDisposable
     public static readonly Organization Bilderman = new() { Name = "Bilderman grupp OÜ", RegCode = "14827364" };
     public static readonly Organization Other = new() { Name = "Teine Firma OÜ", RegCode = "11111111" };
 
-    public TestHost()
+    /// <param name="sqlite">true = päris SQLite (mälus) – kontrollib, et päringud tõlgitakse SQL-iks; false = EF InMemory (kiirem).</param>
+    public TestHost(bool sqlite = false)
     {
+        Db = sqlite ? new SqliteDbFactory() : new TestDbFactory(Guid.NewGuid().ToString());
         Files = new LocalFileStore(FilesRoot);
         Documents = new DocumentService(Db, Files, Queue, TimeProvider.System);
-        var services = new ServiceCollection().AddSingleton<IInvoiceExtractor>(Extractor).BuildServiceProvider();
-        Processor = new DocumentProcessor(Db, Files, services);
+        Processor = new DocumentProcessor(Db, Files, new FakeExtractorFactory(Extractor));
 
         using var db = Db.CreateDbContext();
         db.Organizations.AddRange(
@@ -48,8 +49,33 @@ sealed class TestHost : IDisposable
 
     public void Dispose()
     {
+        (Db as IDisposable)?.Dispose();
         try { Directory.Delete(FilesRoot, recursive: true); } catch (IOException) { }
     }
+}
+
+/// <summary>Päris SQLite mälus: ühendus peab olema avatud kogu testi vältel, muidu andmebaas kaob.</summary>
+sealed class SqliteDbFactory : IDbContextFactory<AppDbContext>, IDisposable
+{
+    readonly SqliteConnection _connection = new("Data Source=:memory:");
+    readonly DbContextOptions<AppDbContext> _options;
+
+    public SqliteDbFactory()
+    {
+        _connection.Open();
+        _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+        using var db = new AppDbContext(_options);
+        db.Database.EnsureCreated();
+    }
+
+    public AppDbContext CreateDbContext() => new(_options);
+
+    public void Dispose() => _connection.Dispose();
+}
+
+sealed class FakeExtractorFactory(IInvoiceExtractor extractor) : IExtractorFactory
+{
+    public IInvoiceExtractor Create(Organization organization) => extractor;
 }
 
 sealed class TestDbFactory(string name) : IDbContextFactory<AppDbContext>

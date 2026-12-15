@@ -75,3 +75,7 @@ details.raw pre { white-space: pre-wrap; word-break: break-all; background: #f6f
 
 #blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 24px; background: #ffebe9; color: var(--bad); }
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; } .invoice-form .row { flex-direction: column; gap: 0; } }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; max-width: 720px; }
+.card h2 { margin-top: 0; }
+.inline-form { display: flex; gap: 8px; align-items: center; }
+.inline-form input { margin-top: 0; }

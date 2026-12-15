@@ -17,6 +17,15 @@ public sealed class Organization
     public string? VatNumber { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    /// <summary>
+    /// Claude'i API võti KRÜPTEERITULT (ASP.NET Data Protection). Lahtist võtit andmebaasis pole –
+    /// kui keegi saab andmebaasifaili, ei saa ta sellest võtit kätte.
+    /// </summary>
+    public string? AnthropicApiKeyProtected { get; set; }
+
+    /// <summary>Võtme viimased 4 märki, et seadetes näidata „…AbCd“ ilma võtit lahti krüpteerimata.</summary>
+    public string? AnthropicApiKeyHint { get; set; }
+
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
 }
 

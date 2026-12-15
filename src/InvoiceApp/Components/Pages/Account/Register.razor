@@ -61,7 +61,8 @@
 
         await tx.CommitAsync();
         await SignInManager.SignInAsync(user, isPersistent: true);
-        Navigation.NavigateTo("/", forceLoad: true);
+        // Esimene samm pärast registreerimist: Claude'i API võti.
+        Navigation.NavigateTo("/seaded", forceLoad: true);
     }
 
     private sealed class RegisterModel

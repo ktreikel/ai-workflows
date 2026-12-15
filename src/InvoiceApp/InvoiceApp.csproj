@@ -2,11 +2,13 @@
 
   <PropertyGroup>
     <RootNamespace>InvoiceApp</RootNamespace>
+    <!-- Allalaaditav programm on „Arved“ (Arved.exe) -->
+    <AssemblyName>Arved</AssemblyName>
     <UserSecretsId>invoiceapp-bilderman-dev</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
       <PrivateAssets>all</PrivateAssets>

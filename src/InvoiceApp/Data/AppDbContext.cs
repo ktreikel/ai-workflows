@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace InvoiceApp.Data;
 
@@ -7,6 +8,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 {
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Document> Documents => Set<Document>();
+
+    /// <summary>
+    /// SQLite ei oska DateTimeOffset'i järgi sorteerida ega võrrelda. Salvestame selle arvuna
+    /// (UTC ticks + nihe) – siis töötab ORDER BY ja WHERE andmebaasis.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    {
+        builder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
+        builder.Properties<DateTimeOffset?>().HaveConversion<DateTimeOffsetToBinaryConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -17,6 +28,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.RegCode).HasMaxLength(20);
             e.Property(x => x.VatNumber).HasMaxLength(20);
+            e.Property(x => x.AnthropicApiKeyProtected).HasMaxLength(2000);
+            e.Property(x => x.AnthropicApiKeyHint).HasMaxLength(10);
         });
 
         builder.Entity<AppUser>()

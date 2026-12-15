@@ -3,10 +3,16 @@
 @inherits OrgComponentBase
 @implements IDisposable
 @inject DocumentService Documents
+@inject OrganizationSettings Settings
 
 <PageTitle>Ülevaade – Arved</PageTitle>
 
 <h1>Ülevaade</h1>
+
+@if (missingKey)
+{
+    <p class="warning">Claude'i API võti on lisamata – ilma selleta arveid ei loeta. <a href="seaded">Lisa see seadetes →</a></p>
+}
 
 <UploadBox OnUploaded="LoadAsync" />
 
@@ -39,6 +45,7 @@ else
     private IReadOnlyList<Document> open = [];
     private IReadOnlyList<MonthInfo> months = [];
     private Timer? timer;
+    private bool missingKey;
 
     protected override async Task OnInitializedAsync()
     {
@@ -59,6 +66,8 @@ else
         var orgId = await OrganizationIdAsync();
         open = await Documents.ListOpenAsync(orgId);
         months = await Documents.MonthsAsync(orgId);
+        var org = await Settings.GetAsync(orgId);
+        missingKey = org is not null && Settings.GetApiKey(org) is null;
     }
 
     public void Dispose() => timer?.Dispose();
