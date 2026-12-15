@@ -87,8 +87,9 @@ public static class FileEndpoints
 
         api.MapGet("/documents/{id:guid}/pdf", async (Guid id, ClaimsPrincipal user, DocumentService docs, CancellationToken ct) =>
         {
-            var bytes = await docs.ReadPdfAsync(user.OrganizationId(), id, ct);
-            return bytes is null ? Results.NotFound() : Results.File(bytes, "application/pdf");
+            var doc = await docs.GetAsync(user.OrganizationId(), id, ct);
+            var bytes = doc is null ? null : await docs.ReadPdfAsync(user.OrganizationId(), id, ct);
+            return bytes is null ? Results.NotFound() : Results.File(bytes, DocumentService.ContentType(doc!));
         });
 
         api.MapGet("/months/{key}/csv", async (string key, ClaimsPrincipal user, DocumentService docs, CancellationToken ct) =>

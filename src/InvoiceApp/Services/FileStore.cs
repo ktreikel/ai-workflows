@@ -6,7 +6,7 @@ namespace InvoiceApp.Services;
 /// </summary>
 public interface IFileStore
 {
-    Task<string> SaveAsync(Guid organizationId, Guid documentId, byte[] data, CancellationToken ct = default);
+    Task<string> SaveAsync(Guid organizationId, Guid documentId, byte[] data, string extension = ".pdf", CancellationToken ct = default);
     Task<byte[]> ReadAsync(string path, CancellationToken ct = default);
 }
 
@@ -14,10 +14,11 @@ public sealed class LocalFileStore(string root) : IFileStore
 {
     readonly string _root = Path.GetFullPath(root);
 
-    public async Task<string> SaveAsync(Guid organizationId, Guid documentId, byte[] data, CancellationToken ct = default)
+    public async Task<string> SaveAsync(Guid organizationId, Guid documentId, byte[] data, string extension = ".pdf", CancellationToken ct = default)
     {
         // Suhteline tee andmebaasi: {org}/{dokument}.pdf. Nimed on Guid-id, kasutaja failinimi siia ei satu.
-        var relative = Path.Combine(organizationId.ToString("N"), documentId.ToString("N") + ".pdf");
+        var ext = extension is ".xml" ? ".xml" : ".pdf";
+        var relative = Path.Combine(organizationId.ToString("N"), documentId.ToString("N") + ext);
         var full = Resolve(relative);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         await File.WriteAllBytesAsync(full, data, ct);

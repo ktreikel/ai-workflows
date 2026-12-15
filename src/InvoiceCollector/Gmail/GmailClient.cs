@@ -57,7 +57,7 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
     /// </summary>
     public static string BuildQuery(DateOnly receivedFrom, DateOnly receivedTo, IEnumerable<string>? keywords = null)
     {
-        var query = $"has:attachment filename:pdf after:{receivedFrom.AddDays(-1):yyyy/MM/dd} before:{receivedTo.AddDays(2):yyyy/MM/dd} -in:drafts";
+        var query = $"has:attachment {{filename:pdf filename:xml}} after:{receivedFrom.AddDays(-1):yyyy/MM/dd} before:{receivedTo.AddDays(2):yyyy/MM/dd} -in:drafts";
         var terms = (keywords ?? []).Select(KeywordTerm).Where(t => t.Length > 0).Distinct().ToList();
         return terms.Count == 0 ? query : $"{query} ({string.Join(" OR ", terms)})";
     }
@@ -101,7 +101,7 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
                 var from = Header(message, "From");
                 var subject = Header(message, "Subject");
 
-                foreach (var part in Flatten(message.Payload).Where(IsPdf))
+                foreach (var part in Flatten(message.Payload).Where(IsInvoiceFile))
                 {
                     var data = part.Body?.AttachmentId is { } attachmentId
                         ? (await service.Users.Messages.Attachments.Get("me", message.Id, attachmentId).ExecuteAsync(cancellationToken)).Data
@@ -142,6 +142,12 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
     }
 
     /// <summary>Mõned saatjad märgivad PDF-i application/octet-stream'iks – vaatame ka faililaiendit.</summary>
+    static bool IsInvoiceFile(MessagePart part) => IsPdf(part) || IsXml(part);
+
+    /// <summary>E-arve XML (UBL, CII, Eesti e-arve) – loetakse ilma AI-ta.</summary>
+    static bool IsXml(MessagePart part) =>
+        !string.IsNullOrEmpty(part.Filename) && part.Filename.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+
     static bool IsPdf(MessagePart part) =>
         !string.IsNullOrEmpty(part.Filename) &&
         (part.MimeType == "application/pdf" || part.Filename.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));

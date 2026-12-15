@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using InvoiceApp.Data;
+using InvoiceCollector.EInvoice;
 using Microsoft.EntityFrameworkCore;
 
 namespace InvoiceApp.Services;
@@ -24,8 +25,9 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
     {
         if (data.Length == 0 || data.Length > MaxFileBytes)
             throw new InvalidOperationException($"Fail peab olema 1 B – {MaxFileBytes / 1024 / 1024} MB.");
-        if (!IsPdf(data))
-            throw new InvalidOperationException("See ei ole PDF-fail.");
+        var isXml = EInvoiceReader.LooksLikeXml(data);
+        if (!IsPdf(data) && !isXml)
+            throw new InvalidOperationException("See ei ole PDF-fail ega e-arve (XML).");
 
         var hash = Hash(data);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -51,7 +53,7 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
             Status = DocumentStatus.Processing,
             StatusReason = "ootab lugemist",
         };
-        doc.StoragePath = await files.SaveAsync(organizationId, doc.Id, data, ct);
+        doc.StoragePath = await files.SaveAsync(organizationId, doc.Id, data, isXml ? ".xml" : ".pdf", ct);
 
         db.Documents.Add(doc);
         await db.SaveChangesAsync(ct);
@@ -79,6 +81,9 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.OrganizationId == organizationId && d.Id == id, ct);
     }
+
+    public static string ContentType(Document doc) =>
+        doc.StoragePath.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "application/xml" : "application/pdf";
 
     public async Task<byte[]?> ReadPdfAsync(Guid organizationId, Guid id, CancellationToken ct = default)
     {
@@ -221,8 +226,19 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
             Apply(doc, outcome, org.ToIdentity());
             if (doc.Status != DocumentStatus.Rejected && await FindDuplicateAsync(db, doc, ct) is { } original)
             {
-                doc.Status = DocumentStatus.Rejected;
-                doc.StatusReason = $"duplikaat: sama arve on juba olemas ({original.FileName}, {original.AccountingDate:dd.MM.yyyy})";
+                if (EInvoiceFirstExtractor.IsEInvoice(doc.Model) && !EInvoiceFirstExtractor.IsEInvoice(original.Model)
+                    && original.Status != DocumentStatus.Confirmed)
+                {
+                    // E-arve on täpsem kui AI loetud PDF → jätame e-arve, PDF-i koopia läheb kõrvale.
+                    var pdf = await db.Documents.FirstAsync(d => d.Id == original.Id, ct);
+                    pdf.Status = DocumentStatus.Rejected;
+                    pdf.StatusReason = $"asendatud e-arvega ({doc.FileName})";
+                }
+                else
+                {
+                    doc.Status = DocumentStatus.Rejected;
+                    doc.StatusReason = $"duplikaat: sama arve on juba olemas ({original.FileName}, {original.AccountingDate:dd.MM.yyyy})";
+                }
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

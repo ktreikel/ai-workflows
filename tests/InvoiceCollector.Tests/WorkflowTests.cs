@@ -160,7 +160,7 @@ public class GmailHelperTests
     [Fact]
     public void Query_searches_pdf_attachments_with_a_day_of_margin() =>
         Assert.Equal(
-            "has:attachment filename:pdf after:2026/10/31 before:2026/12/12 -in:drafts",
+            "has:attachment {filename:pdf filename:xml} after:2026/10/31 before:2026/12/12 -in:drafts",
             GmailClient.BuildQuery(new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 10)));
 
     [Fact]

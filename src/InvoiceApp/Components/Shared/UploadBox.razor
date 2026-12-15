@@ -2,7 +2,7 @@
 @inject DocumentService Documents
 
 <div class="drop @(busy ? "busy" : "")">
-    <InputFile OnChange="UploadAsync" multiple accept="application/pdf,.pdf" disabled="@busy" aria-label="Lisa PDF-arved" />
+    <InputFile OnChange="UploadAsync" multiple accept="application/pdf,.pdf,.xml,application/xml,text/xml" disabled="@busy" aria-label="Lisa PDF-arved" />
     <svg class="drop-icon" viewBox="0 0 40 48" aria-hidden="true">
         <path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.5" />
         <path d="M26 2v10h10" fill="none" stroke="currentColor" stroke-width="2.5" />
@@ -10,7 +10,7 @@
     </svg>
     <div>
         <strong>@(busy ? "Laen üles…" : "Lohista PDF-arved siia")</strong>
-        <span>või klõpsa ja vali failid. Ostu- ja müügiarved võivad olla segamini, programm eristab need ise.</span>
+        <span>või klõpsa ja vali failid. Sobivad ka e-arved (XML). Ostu- ja müügiarved võivad olla segamini, programm eristab need ise.</span>
     </div>
 </div>
 

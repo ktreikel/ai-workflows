@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Anthropic;
 using InvoiceCollector;
+using InvoiceCollector.EInvoice;
 using InvoiceCollector.Evals;
 using InvoiceCollector.Gmail;
 
@@ -83,6 +84,10 @@ else
     WriteColored(ConsoleColor.Yellow, "--provider peab olema claude, openai või custom.");
     return 1;
 }
+
+// E-arve (XML või PDF-i sisse peidetud XML) loetakse koodiga, AI ainult siis, kui seda pole.
+var aiExtractor = extractor;
+extractor = new EInvoiceFirstExtractor(() => aiExtractor);
 
 try
 {

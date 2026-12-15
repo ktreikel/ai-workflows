@@ -75,7 +75,7 @@ sealed class SqliteDbFactory : IDbContextFactory<AppDbContext>, IDisposable
 
 sealed class FakeExtractorFactory(IInvoiceExtractor extractor) : IExtractorFactory
 {
-    public IInvoiceExtractor Create(Organization organization) => extractor;
+    public IInvoiceExtractor Create(Organization organization) => new InvoiceCollector.EInvoice.EInvoiceFirstExtractor(() => extractor);
 }
 
 sealed class TestDbFactory(string name) : IDbContextFactory<AppDbContext>

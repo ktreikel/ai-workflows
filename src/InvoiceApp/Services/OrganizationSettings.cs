@@ -115,7 +115,11 @@ public sealed class ExtractorFactory(OrganizationSettings settings, IHttpClientF
 {
     public const string HttpClientName = "llm";
 
-    public IInvoiceExtractor Create(Organization organization) => organization.AiProvider switch
+    /// <summary>E-arve (XML) loetakse koodiga; AI ainult siis, kui e-arvet pole.</summary>
+    public IInvoiceExtractor Create(Organization organization) =>
+        new InvoiceCollector.EInvoice.EInvoiceFirstExtractor(() => CreateAi(organization));
+
+    IInvoiceExtractor CreateAi(Organization organization) => organization.AiProvider switch
     {
         AiProvider.OpenAi => new OpenAiCompatibleExtractor(httpClients.CreateClient(HttpClientName), new OpenAiOptions
         {
