@@ -8,6 +8,8 @@
 @inject GoogleConnection Google
 @inject MicrosoftConnection Ms
 @inject MonthMail Mail
+@inject BankService Bank
+@inject PayrollService Payroll
 
 <PageTitle>@(period?.DisplayName ?? Key) – Arved</PageTitle>
 
@@ -23,6 +25,39 @@ else
         <h1>@period.DisplayName</h1>
         <a class="step" href="@($"kuu/{Shift(1).Key}")" aria-label="@($"Järgmine: {Shift(1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
     </header>
+
+    @if (close is not null)
+    {
+        <section class="close-card @(close.Ready ? "ready" : "")" aria-labelledby="close-title">
+            <h2 id="close-title">Kuu sulgemine @(close.Ready ? "– valmis" : "")</h2>
+            <ol class="checklist">
+                @foreach (var item in close.Items)
+                {
+                    <li class="@item.State.ToString().ToLowerInvariant()">
+                        <span class="tick" aria-hidden="true">@(item.State switch { CheckState.Done => "✓", CheckState.NotNeeded => "–", CheckState.Problem => "!", _ => "○" })</span>
+                        <span class="sr-only">@(item.State switch { CheckState.Done => "Tehtud", CheckState.NotNeeded => "Pole vaja", CheckState.Problem => "Probleem", _ => "Teha" }):</span>
+                        <strong>@item.Title</strong>
+                        <span>@item.Detail</span>
+                        @if (item.Link is not null && item.State is CheckState.Todo or CheckState.Problem)
+                        {
+                            <a href="@item.Link">Ava</a>
+                        }
+                    </li>
+                }
+            </ol>
+            @if (close.Payments.Count > 0)
+            {
+                <p class="pay">Kanna Maksu- ja Tolliameti ettemaksukontole
+                    @foreach (var pay in close.Payments)
+                    {
+                        <span><b>@pay.Amount.ToString("N2", Et) €</b> (@pay.What) hiljemalt @pay.Due.ToString("dd.MM.yyyy")</span>
+                    }
+                    @if (taxReference is not null) { <span>viitenumbriga <code>@taxReference</code>.</span> }
+                    else { <a href="inimesed">Lisa viitenumber</a> }
+                </p>
+            }
+        </section>
+    }
 
     <div class="desk-grid">
         <section class="intake">
@@ -123,6 +158,8 @@ else
     private Period? period;
     private IReadOnlyList<Document> documents = [];
     private MonthReport? report;
+    private MonthClose? close;
+    private string? taxReference;
     private Timer? timer;
     private string? accountant, savedAccountant, gmailEmail, outlookEmail, sendMessage, sendLink;
     private bool busy, sendOk;
@@ -155,6 +192,17 @@ else
         accountant ??= savedAccountant;
         gmailEmail = org?.GoogleAccountEmail;
         outlookEmail = org?.MicrosoftAccountEmail;
+        taxReference = org?.TaxReferenceNumber;
+
+        if (org is not null)
+        {
+            var bank = await Bank.ListAsync(orgId, period);
+            TsdReport? tsd = null;
+            string? tsdError = null;
+            try { tsd = await Payroll.BuildTsdAsync(orgId, period); }
+            catch (NotSupportedException ex) { tsdError = ex.Message; }
+            close = MonthClose.Build(org, report, documents, bank, tsd, tsdError);
+        }
     }
 
     private async Task SaveAccountantAsync()

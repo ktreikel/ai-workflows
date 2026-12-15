@@ -120,6 +120,11 @@ else
             <label>Kuni <input type="date" @bind="to" min="@from.ToString("yyyy-MM-dd")" max="@Today.ToString("yyyy-MM-dd")" /></label>
         </div>
 
+        @if (oneOff is not null)
+        {
+            <p class="notice warn">Otsin pangarea järgi ainult sõna <b>@oneOff</b>. Salvestatud märksõnu see ei muuda.
+                <button type="button" class="link" @onclick="() => oneOff = null">Kasuta tavalisi märksõnu</button></p>
+        }
         <div class="keywords">
             <span class="field-name">Märksõnad</span>
             <p class="muted small">Leitakse kirjad, mille teemas, sisus või failinimes on vähemalt üks neist. Võid kasutada ka Gmaili otsingu operaatoreid, nt <code>from:elektrum.ee</code>. Kui märksõnu pole, tulevad kõik PDF-manustega kirjad.</p>
@@ -133,7 +138,7 @@ else
                 <input @bind="newKeyword" @bind:event="oninput" placeholder="Lisa märksõna, nt „tasumisele kuulub“" maxlength="100" />
                 <button type="submit" class="btn" disabled="@string.IsNullOrWhiteSpace(newKeyword)">Lisa</button>
             </form>
-            <p class="muted small">Otsing: <code>@(mailbox == Mailbox.Gmail ? GmailClient.BuildQuery(from, to, keywords) : InvoiceCollector.Outlook.OutlookClient.BuildSearch(from, to, keywords))</code></p>
+            <p class="muted small">Otsing: <code>@(mailbox == Mailbox.Gmail ? GmailClient.BuildQuery(from, to, SearchTerms) : InvoiceCollector.Outlook.OutlookClient.BuildSearch(from, to, SearchTerms))</code></p>
         </div>
 
         <div class="actions">
@@ -193,6 +198,13 @@ else
 
 @code {
     [SupplyParameterFromQuery] private string? Viga { get; set; }
+    /// <summary>Pangalehelt „Otsi arvet postist“: ühekordne otsingusõna ja periood (salvestatud märksõnu ei muudeta).</summary>
+    [SupplyParameterFromQuery] private string? Otsi { get; set; }
+    [SupplyParameterFromQuery] private string? Alates { get; set; }
+    [SupplyParameterFromQuery] private string? Kuni { get; set; }
+
+    private string? oneOff;
+    private IReadOnlyList<string> SearchTerms => oneOff is null ? keywords : [oneOff];
 
     private const int MaxResults = 200;
     private static DateOnly Today => Period.Today();
@@ -213,6 +225,10 @@ else
     protected override async Task OnInitializedAsync()
     {
         (from, to) = PreviousMonth;
+        if (DateOnly.TryParseExact(Alates, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var a)
+            && DateOnly.TryParseExact(Kuni, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var k) && a <= k)
+            (from, to) = (a, k);
+        oneOff = string.IsNullOrWhiteSpace(Otsi) ? null : Otsi.Trim();
         await LoadAsync();
     }
 
@@ -357,8 +373,8 @@ else
         {
             var orgId = await OrganizationIdAsync();
             IAsyncEnumerable<MailAttachment> attachments = mailbox == Mailbox.Gmail
-                ? ((await Google.GetClientAsync(orgId)) ?? throw new InvalidOperationException("Gmail pole ühendatud.")).GetPdfAttachmentsAsync(from, to, keywords)
-                : ((await Ms.GetClientAsync(orgId)) ?? throw new InvalidOperationException("Outlook pole ühendatud.")).GetInvoiceAttachmentsAsync(from, to, keywords);
+                ? ((await Google.GetClientAsync(orgId)) ?? throw new InvalidOperationException("Gmail pole ühendatud.")).GetPdfAttachmentsAsync(from, to, SearchTerms)
+                : ((await Ms.GetClientAsync(orgId)) ?? throw new InvalidOperationException("Outlook pole ühendatud.")).GetInvoiceAttachmentsAsync(from, to, SearchTerms);
             await foreach (var a in attachments)
             {
                 found.Add(new Found(a, DocumentService.Hash(a.Data)));

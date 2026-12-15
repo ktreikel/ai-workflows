@@ -1,0 +1,335 @@
+@page "/pank"
+@page "/pank/{Key}"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@using System.Globalization
+@inject BankService Bank
+@inject PayrollService Payroll
+
+<PageTitle>Pank @(period?.DisplayName) – Arved</PageTitle>
+
+@if (period is null)
+{
+    <h1>Sellist kuud ei leitud</h1>
+}
+else
+{
+    <header class="page-head month-nav">
+        <a class="step" href="@($"pank/{Shift(-1).Key}")" aria-label="@($"Eelmine: {Shift(-1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+        <h1>Pank · @period.DisplayName</h1>
+        <a class="step" href="@($"pank/{Shift(1).Key}")" aria-label="@($"Järgmine: {Shift(1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+    </header>
+
+    <div class="drop @(busy ? "busy" : "")">
+        <InputFile OnChange="ImportAsync" accept=".xml,application/xml,text/xml" multiple disabled="@busy" aria-label="Lisa pangaväljavõte (XML)" />
+        <svg class="drop-icon" viewBox="0 0 40 48" aria-hidden="true">
+            <path d="M4 2h32v44H4z" fill="none" stroke="currentColor" stroke-width="2.5" />
+            <path d="M10 12h20M10 20h20M10 28h20M10 36h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+        <div>
+            <strong>@(busy ? "Loen väljavõtet…" : "Lohista pangaväljavõte siia")</strong>
+            <span>LHV internetipangas: Konto väljavõte → vali periood → vorming <b>XML</b>. Sobib ka SEB, Swedbanki ja Luminori XML (ISO 20022). Sama rida teist korda ei lisata.</span>
+        </div>
+    </div>
+
+    @if (message is not null)
+    {
+        <p class="notice @(ok ? "good" : "bad")">@message</p>
+    }
+
+    @if (rows.Count > 0)
+    {
+        var open = rows.Count(r => !r.Confirmed);
+        <div class="results-head">
+            <h2>@rows.Count rida <span class="count">@(open == 0 ? "kõik kinnitatud" : $"{open} kinnitamata")</span></h2>
+            <div class="actions">
+                <label class="check small"><input type="checkbox" @bind="onlyOpen" /> ainult kinnitamata</label>
+                <button type="button" class="btn quiet small" @onclick="RematchAsync" disabled="@busy">Seo uuesti</button>
+                <button type="button" class="btn primary small" @onclick="ConfirmSureAsync" disabled="@busy">Kinnita kindlad</button>
+            </div>
+        </div>
+        <p class="muted small">Kood pakub iga rea kohta, mis see on. Kindlad pakkumised (arve, maks, pangatasu) saad kinnitada korraga; inimestega seotud makseid (palk, dividend, laen) otsustad ise.</p>
+
+        <table class="ledger bank">
+            <thead><tr><th class="mark"></th><th>Kuupäev</th><th>Teine pool ja selgitus</th><th class="num">Summa</th></tr></thead>
+            <tbody>
+                @foreach (var r in rows.Where(r => !onlyOpen || !r.Confirmed))
+                {
+                    <tr class="@(r.Confirmed ? "done" : r.Kind == BankKind.Unexplained ? "flag" : "")">
+                        <td class="mark"><span class="stamp @(r.Confirmed ? "confirmed" : r.Kind == BankKind.Unexplained ? "failed" : "needsreview")">@BankService.Label(r.Kind)</span></td>
+                        <td class="nowrap">@r.BookingDate.ToString("dd.MM")</td>
+                        <td>
+                            <strong>@(r.CounterpartyName ?? "—")</strong>
+                            @if (r.Description is not null) { <span class="why">@r.Description</span> }
+                            @if (r.DocumentId is { } docId)
+                            {
+                                <a class="small" href="@($"dokument/{docId}")">vaata arvet</a>
+                            }
+                            @if (r.PersonId is { } pid && people.FirstOrDefault(p => p.Id == pid) is { } person)
+                            {
+                                <span class="dir buy">@person.Name</span>
+                            }
+                            @if (r.Note is not null && !r.Confirmed)
+                            {
+                                <span class="why">→ @r.Note</span>
+                            }
+                            @if (editing?.Id == r.Id)
+                            {
+                                <div class="bank-edit">
+                                    <label>Mis see on?
+                                        <select @bind="editKind" @bind:after="KindChangedAsync">
+                                            @foreach (var k in KindsFor(r))
+                                            {
+                                                <option value="@k">@BankService.Label(k)</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    @if (BankService.KeepsDocument(editKind))
+                                    {
+                                        <label>Arve
+                                            <select @bind="editDoc">
+                                                <option value="">— @(editKind is BankKind.PurchaseInvoice or BankKind.SalesInvoice ? "vali" : "arvet pole") —</option>
+                                                @foreach (var d in linkable)
+                                                {
+                                                    <option value="@d.Id">@d.Data.InvoiceDate?.ToString("dd.MM") @d.Counterparty() @d.Data.InvoiceNumber · @d.Data.TotalAmount?.ToString("N2", Et) @d.Data.Currency</option>
+                                                }
+                                            </select>
+                                        </label>
+                                    }
+                                    @if (BankService.NeedsPerson(editKind))
+                                    {
+                                        <label>Inimene
+                                            <select @bind="editPerson">
+                                                <option value="">— vali —</option>
+                                                @foreach (var p in people)
+                                                {
+                                                    <option value="@p.Id">@p.Name</option>
+                                                }
+                                            </select>
+                                        </label>
+                                        @if (people.Count == 0)
+                                        {
+                                            <p class="small warn-text">Lisa enne inimene lehel <a href="inimesed">Inimesed</a>.</p>
+                                        }
+                                    }
+                                    @if (editKind is BankKind.Salary or BankKind.Mileage)
+                                    {
+                                        <label>Mis kuu eest
+                                            <input type="month" @bind="editFor" @bind:format="yyyy-MM" />
+                                        </label>
+                                    }
+                                    <label>Märkus
+                                        <input @bind="editNote" placeholder="nt riigilõiv, osanike otsus 12.12" />
+                                    </label>
+                                    <p class="small muted">@Help(editKind)</p>
+                                    <div class="actions">
+                                        <button type="button" class="btn primary small" @onclick="SaveEditAsync">Salvesta ja kinnita</button>
+                                        <button type="button" class="btn quiet small" @onclick="() => editing = null">Katkesta</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="row-actions">
+                                    @if (!r.Confirmed && r.Kind != BankKind.Unexplained && (r.DocumentId is not null || !(r.Kind is BankKind.PurchaseInvoice or BankKind.SalesInvoice)) && !(BankService.NeedsPerson(r.Kind) && r.PersonId is null))
+                                    {
+                                        <button type="button" class="link" @onclick="() => ConfirmAsync(r)">Kinnita</button>
+                                    }
+                                    <button type="button" class="link" @onclick="() => StartEditAsync(r)">@(r.Confirmed ? "Muuda" : "Vali, mis see on")</button>
+                                    @if (r.Confirmed)
+                                    {
+                                        <button type="button" class="link" @onclick="() => ReopenAsync(r)">Võta kinnitus maha</button>
+                                    }
+                                    @if (!r.Confirmed && r.Amount < 0 && r.DocumentId is null && r.PersonId is null && r.Kind == BankKind.Unexplained)
+                                    {
+                                        <a href="@SearchMailLink(r)">Otsi arvet postist</a>
+                                    }
+                                </span>
+                            }
+                        </td>
+                        <td class="num @(r.Amount > 0 ? "in" : "out")">@(r.Amount > 0 ? "+" : "−")@Math.Abs(r.Amount).ToString("N2", Et) <small>@(r.Currency == "EUR" ? "" : r.Currency)</small></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <dl class="totals">
+            <dt>Laekumised</dt><dd>@rows.Where(r => r.Amount > 0).Sum(r => r.Amount).ToString("N2", Et)</dd>
+            <dt>Väljaminekud</dt><dd>@rows.Where(r => r.Amount < 0).Sum(r => -r.Amount).ToString("N2", Et)</dd>
+        </dl>
+        <p class="actions"><a class="btn" href="@($"kuu/{period.Key}")">Kuu kontroll</a> <a class="btn quiet" href="@($"tsd/{period.Key}")">Palk ja TSD</a></p>
+    }
+    else
+    {
+        <p class="empty">Selle kuu pangaridu pole. Lae ülal väljavõte – ka mitme kuu oma, read jaotuvad kuude kaupa ise.</p>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
+
+    [Parameter] public string? Key { get; set; }
+
+    private Period? period;
+    private IReadOnlyList<BankTransaction> rows = [];
+    private IReadOnlyList<Person> people = [];
+    private IReadOnlyList<Document> linkable = [];
+    private bool busy, ok, onlyOpen;
+    private string? message;
+
+    private BankTransaction? editing;
+    private BankKind editKind;
+    private Guid? editDoc, editPerson;
+    private string? editNote;
+    private DateTime? editFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { period = Key is null ? Period.PreviousMonth(Period.Today()) : Period.Parse(Key); }
+        catch (FormatException) { period = null; return; }
+        editing = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        rows = await Bank.ListAsync(orgId, period!);
+        people = await Payroll.PeopleAsync(orgId);
+    }
+
+    private async Task ImportAsync(InputFileChangeEventArgs e)
+    {
+        busy = true;
+        message = null;
+        var orgId = await OrganizationIdAsync();
+        var notes = new List<string>();
+        ok = true;
+        foreach (var file in e.GetMultipleFiles(12))
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream(BankService.MaxFileBytes);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                var result = await Bank.ImportAsync(orgId, buffer.ToArray());
+                notes.Add($"{file.Name}: {result.Added} uut rida" + (result.AlreadyThere > 0 ? $", {result.AlreadyThere} oli juba olemas" : "")
+                          + (result.Months.Count > 0 ? $" ({string.Join(", ", result.Months.Select(m => Period.Parse(m).DisplayName))})" : "") + ".");
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException)
+            {
+                ok = false;
+                notes.Add($"{file.Name}: {ex.Message}");
+            }
+        }
+        message = string.Join(" ", notes);
+        busy = false;
+        await LoadAsync();
+    }
+
+    private async Task ConfirmSureAsync()
+    {
+        busy = true;
+        var n = await Bank.ConfirmSuggestionsAsync(await OrganizationIdAsync(), period!);
+        (ok, message) = (true, n == 0 ? "Kindlaid pakkumisi polnud. Ülejäänud read vali ükshaaval." : $"{n} rida kinnitatud.");
+        busy = false;
+        await LoadAsync();
+    }
+
+    private async Task RematchAsync()
+    {
+        busy = true;
+        await Bank.RematchAsync(await OrganizationIdAsync(), period!);
+        (ok, message) = (true, "Kinnitamata read on uuesti seotud (nt postist toodud uute arvetega).");
+        busy = false;
+        await LoadAsync();
+    }
+
+    private async Task ConfirmAsync(BankTransaction r)
+    {
+        try
+        {
+            await Bank.SetAsync(await OrganizationIdAsync(), r.Id, r.Kind, r.DocumentId, r.PersonId, r.ForPeriod, null);
+            message = null;
+        }
+        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+        await LoadAsync();
+    }
+
+    private async Task ReopenAsync(BankTransaction r)
+    {
+        await Bank.ReopenAsync(await OrganizationIdAsync(), r.Id);
+        await LoadAsync();
+    }
+
+    private async Task StartEditAsync(BankTransaction r)
+    {
+        editing = r;
+        editKind = r.Kind == BankKind.Unexplained ? KindsFor(r).First() : r.Kind;
+        editDoc = r.DocumentId;
+        editPerson = r.PersonId ?? (people.Count == 1 ? people[0].Id : null);
+        editNote = r.Confirmed ? r.Note : null;
+        var defaultFor = r.ForPeriod is { } f ? Period.Parse(f).From : r.BookingDate.AddMonths(-1);
+        editFor = new DateTime(defaultFor.Year, defaultFor.Month, 1);
+        linkable = await Bank.LinkableDocumentsAsync(await OrganizationIdAsync(), r);
+    }
+
+    private Task KindChangedAsync()
+    {
+        if (!BankService.KeepsDocument(editKind))
+            editDoc = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (editing is null)
+            return;
+        try
+        {
+            var forPeriod = editKind is BankKind.Salary or BankKind.Mileage && editFor is { } f ? $"{f:yyyy-MM}" : null;
+            await Bank.SetAsync(await OrganizationIdAsync(), editing.Id, editKind, editDoc, editPerson, forPeriod, editNote);
+            editing = null;
+            message = null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException) { (ok, message) = (false, ex.Message); }
+        await LoadAsync();
+    }
+
+    private static IEnumerable<BankKind> KindsFor(BankTransaction r) => r.Amount > 0
+        ? [BankKind.SalesInvoice, BankKind.OwnerAccount, BankKind.OtherIncome, BankKind.TaxPayment, BankKind.OwnTransfer]
+        : [BankKind.PurchaseInvoice, BankKind.ExpenseWithoutInvoice, BankKind.Salary, BankKind.Dividend, BankKind.ExpenseReimbursement,
+           BankKind.Mileage, BankKind.OwnerAccount, BankKind.PrivateOwed, BankKind.FringeBenefit, BankKind.TaxPayment, BankKind.BankFee, BankKind.OwnTransfer];
+
+    private static string Help(BankKind k) => k switch
+    {
+        BankKind.PurchaseInvoice => "Firma ost. Arve peab olema programmis – kui pole, otsi postist või lohista PDF kuu lehele.",
+        BankKind.ExpenseWithoutInvoice => "Firma kulu, millele arvet ei tulegi (riigilõiv, parkimisautomaat). Pane märkusesse, mis see oli.",
+        BankKind.Salary => "Netopalk. Brutopalk ja maksud arvutatakse lehel „Palk ja TSD“; programm kontrollib, et neto klapib.",
+        BankKind.Dividend => "Dividend osanikule: ettevõte maksab tulumaksu 22/78 (TSD lisa 7). Vaja on osanike otsust.",
+        BankKind.ExpenseReimbursement => "Maksid firma kulu oma rahaga ja firma hüvitab. Seo arvega (firma nimel) – siis on hüvitis maksuvaba.",
+        BankKind.Mileage => "Isikliku auto hüvitis sõidupäeviku järgi: maksuvaba kuni 0,50 €/km ja 550 € kuus, ülejääk on erisoodustus.",
+        BankKind.OwnerAccount => "Laen omaniku ja firma vahel (või selle tagasimakse). Programm peab saldot.",
+        BankKind.PrivateOwed => "Isiklik ost firma kaardiga, mille maksad firmale tagasi. Läheb omaniku võlaks; maksu pole, kui tagasi maksad.",
+        BankKind.FringeBenefit => "Isiklik ost firma rahaga, mida tagasi ei maksa: erisoodustus, tulumaks 22/78 + sotsiaalmaks 33% (TSD lisa 4).",
+        BankKind.TaxPayment => "Makse Maksu- ja Tolliametile (või tagastus).",
+        BankKind.BankFee => "Panga teenustasu. Dokument on väljavõte ise.",
+        BankKind.OwnTransfer => "Ülekanne oma kontode vahel.",
+        BankKind.SalesInvoice => "Kliendi makse müügiarve eest.",
+        BankKind.OtherIncome => "Muu laekumine (intress, tagastus). Pane märkusesse, mis see oli.",
+        _ => "",
+    };
+
+    private string SearchMailLink(BankTransaction r)
+    {
+        var name = r.CounterpartyName ?? r.Description?.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
+        var from = r.BookingDate.AddDays(-30);
+        var to = r.BookingDate.AddDays(10);
+        return $"import?otsi={Uri.EscapeDataString(name)}&alates={from:yyyy-MM-dd}&kuni={to:yyyy-MM-dd}";
+    }
+
+    private Period Shift(int months)
+    {
+        var d = period!.From.AddMonths(months);
+        return Period.Month(d.Year, d.Month);
+    }
+}

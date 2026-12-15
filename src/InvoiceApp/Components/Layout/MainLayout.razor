@@ -8,8 +8,11 @@
                 <nav aria-label="Peamenüü">
                     <NavLink href="" Match="NavLinkMatch.All">Ülevaade</NavLink>
                     <NavLink href="import">Too postist</NavLink>
+                    <NavLink href="pank">Pank</NavLink>
+                    <NavLink href="@($"tsd/{Period.PreviousMonth(Period.Today()).Key}")">Palk ja TSD</NavLink>
                     <NavLink href="@($"kuu/{Period.PreviousMonth(Period.Today()).Key}")">@Period.PreviousMonth(Period.Today()).DisplayName</NavLink>
                     <NavLink href="@($"kuu/{Period.Today():yyyy-MM}")">@Period.Month(Period.Today().Year, Period.Today().Month).DisplayName</NavLink>
+                    <NavLink href="inimesed">Inimesed</NavLink>
                     <NavLink href="seaded">Seaded</NavLink>
                 </nav>
                 <form action="logout" method="post" class="who">

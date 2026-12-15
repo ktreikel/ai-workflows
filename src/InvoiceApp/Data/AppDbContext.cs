@@ -9,6 +9,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<ExchangeRateEntry> ExchangeRates => Set<ExchangeRateEntry>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<Person> People => Set<Person>();
+    public DbSet<PayrollEntry> Payroll => Set<PayrollEntry>();
+    public DbSet<Trip> Trips => Set<Trip>();
 
     /// <summary>
     /// SQLite ei oska DateTimeOffset'i järgi sorteerida ega võrrelda. Salvestame selle arvuna
@@ -44,6 +48,62 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.MicrosoftClientId).HasMaxLength(64);
             e.Property(x => x.MicrosoftTokenProtected).HasMaxLength(8000);
             e.Property(x => x.MicrosoftAccountEmail).HasMaxLength(320);
+            e.Property(x => x.TaxReferenceNumber).HasMaxLength(30);
+        });
+
+        builder.Entity<BankTransaction>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OrganizationId, x.AccountIban, x.BankRef }).IsUnique();
+            e.HasIndex(x => new { x.OrganizationId, x.BookingDate });
+            e.Property(x => x.AccountIban).HasMaxLength(34);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.CounterpartyName).HasMaxLength(300);
+            e.Property(x => x.CounterpartyIban).HasMaxLength(34);
+            e.Property(x => x.Reference).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.BankRef).HasMaxLength(100);
+            e.Property(x => x.BankCode).HasMaxLength(50);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.ForPeriod).HasMaxLength(7);
+            e.Property(x => x.Note).HasMaxLength(500);
+        });
+
+        builder.Entity<Person>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.OrganizationId);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.PersonalCodeProtected).HasMaxLength(1000);
+            e.Property(x => x.PersonalCodeHint).HasMaxLength(10);
+            e.Property(x => x.Iban).HasMaxLength(34);
+            e.Property(x => x.Contract).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.MonthlyGross).HasPrecision(18, 2);
+            e.Property(x => x.PensionRate).HasPrecision(5, 4);
+            e.Property(x => x.TaxFreeIncome).HasPrecision(18, 2);
+        });
+
+        builder.Entity<PayrollEntry>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Person>().WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OrganizationId, x.PaidPeriod });
+            e.HasIndex(x => new { x.PersonId, x.PaidPeriod, x.WorkPeriod }).IsUnique();
+            e.Property(x => x.PaidPeriod).HasMaxLength(7);
+            e.Property(x => x.WorkPeriod).HasMaxLength(7);
+            e.Property(x => x.Gross).HasPrecision(18, 2);
+            e.Property(x => x.Note).HasMaxLength(500);
+        });
+
+        builder.Entity<Trip>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Person>().WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OrganizationId, x.Date });
+            e.Property(x => x.Route).HasMaxLength(300);
+            e.Property(x => x.Purpose).HasMaxLength(300);
+            e.Property(x => x.Kilometres).HasPrecision(10, 1);
         });
 
         builder.Entity<ExchangeRateEntry>(e =>

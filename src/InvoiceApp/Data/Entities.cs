@@ -1,3 +1,5 @@
+using InvoiceCollector.Bank;
+using InvoiceCollector.Payroll;
 using Microsoft.AspNetCore.Identity;
 
 namespace InvoiceApp.Data;
@@ -57,6 +59,9 @@ public sealed class Organization
     public string? MicrosoftClientId { get; set; }
     public string? MicrosoftTokenProtected { get; set; }
     public string? MicrosoftAccountEmail { get; set; }
+
+    /// <summary>Ettemaksukonto viitenumber (e-MTA → Maksukonto). Näidatakse maksude tasumise juhises.</summary>
+    public string? TaxReferenceNumber { get; set; }
 
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
 }
@@ -196,4 +201,88 @@ public sealed class InvoiceData
         ReverseChargeMentioned = other.ReverseChargeMentioned;
         Notes = other.Notes;
     }
+}
+
+/// <summary>
+/// Üks pangaväljavõtte rida. Kood pakub, mis see on (Kind, seotud arve või inimene),
+/// inimene kinnitab (Confirmed). Kuu sulgemisel peab iga rida olema kinnitatud.
+/// </summary>
+public sealed class BankTransaction
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+
+    public required string AccountIban { get; set; }
+    public DateOnly BookingDate { get; set; }
+    /// <summary>+ laekumine, − väljaminek.</summary>
+    public decimal Amount { get; set; }
+    public required string Currency { get; set; }
+    public string? CounterpartyName { get; set; }
+    public string? CounterpartyIban { get; set; }
+    public string? Reference { get; set; }
+    public string? Description { get; set; }
+    /// <summary>Panga viide – sama rida teist korda ei impordita.</summary>
+    public required string BankRef { get; set; }
+    public string? BankCode { get; set; }
+
+    public BankKind Kind { get; set; } = BankKind.Unexplained;
+    public Guid? DocumentId { get; set; }
+    public Guid? PersonId { get; set; }
+    /// <summary>Mis kuu eest (palk, km-hüvitis): „2026-11“. null = sama kuu.</summary>
+    public string? ForPeriod { get; set; }
+    /// <summary>Miks kood nii pakkus või inimese märkus.</summary>
+    public string? Note { get; set; }
+    public bool Confirmed { get; set; }
+    public DateTimeOffset ImportedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Töötaja või juhatuse liige – palga ja erisoodustuste arvutamiseks.</summary>
+public sealed class Person
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>Isikukood krüpteeritult – TSD-s on seda vaja, aga lahtiselt andmebaasis ei hoita.</summary>
+    public string? PersonalCodeProtected { get; set; }
+    public string? PersonalCodeHint { get; set; }
+    public string? Iban { get; set; }
+    public bool IsOwner { get; set; }
+    public ContractType Contract { get; set; } = ContractType.Employment;
+    /// <summary>Brutopalk kuus vaikimisi (saab iga kuu muuta).</summary>
+    public decimal? MonthlyGross { get; set; }
+    /// <summary>II sammas: 0, 0,02, 0,04 või 0,06.</summary>
+    public decimal PensionRate { get; set; } = 0.02m;
+    /// <summary>Maksuvaba tulu avalduse järgi (0 = avaldust pole).</summary>
+    public decimal TaxFreeIncome { get; set; }
+    /// <summary>Sotsiaalmaksu miinimum kehtib (töölepingu puhul üldjuhul jah; erandid SMS § 2 lg 2).</summary>
+    public bool SocialTaxMinimum { get; set; } = true;
+    public bool Active { get; set; } = true;
+}
+
+/// <summary>Kuu palk ühele inimesele. TSD on kassapõhine: kuu = millal välja maksti.</summary>
+public sealed class PayrollEntry
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public Guid PersonId { get; set; }
+    /// <summary>Väljamakse kuu „2026-12“.</summary>
+    public required string PaidPeriod { get; set; }
+    /// <summary>Mis kuu töö eest „2026-11“.</summary>
+    public required string WorkPeriod { get; set; }
+    public decimal Gross { get; set; }
+    public string? Note { get; set; }
+}
+
+/// <summary>Sõidupäeviku rida isikliku auto hüvitise jaoks (Vabariigi Valitsuse määrus nr 164).</summary>
+public sealed class Trip
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public Guid PersonId { get; set; }
+    public DateOnly Date { get; set; }
+    public required string Route { get; set; }
+    public required string Purpose { get; set; }
+    public decimal Kilometres { get; set; }
+    public int? OdometerStart { get; set; }
+    public int? OdometerEnd { get; set; }
 }

@@ -73,6 +73,8 @@ builder.Services.AddSingleton<GoogleConnection>();
 builder.Services.AddHttpClient(MicrosoftConnection.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(2));
 builder.Services.AddSingleton<MicrosoftConnection>();
 builder.Services.AddSingleton<MonthMail>();
+builder.Services.AddSingleton<BankService>();
+builder.Services.AddSingleton<PayrollService>();
 builder.Services.AddHostedService<ExtractionWorker>();
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

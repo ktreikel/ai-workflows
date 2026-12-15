@@ -41,6 +41,31 @@ public sealed class OrganizationSettings(IDbContextFactory<AppDbContext> dbFacto
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Ettemaksukonto viitenumber (ainult numbrid, kontrollnumber 7-3-1 meetodil).</summary>
+    public async Task SetTaxReferenceAsync(Guid organizationId, string? reference, CancellationToken ct = default)
+    {
+        var r = new string((reference ?? "").Where(char.IsAsciiDigit).ToArray());
+        if (r.Length > 0 && !IsValidReference(r))
+            throw new InvalidOperationException("Viitenumber ei ole korrektne (kontrollnumber ei klapi). Vaata see e-MTA-st: Maksukonto → Ettemaksukonto.");
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var org = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
+        org.TaxReferenceNumber = r.Length == 0 ? null : r;
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Eesti viitenumbri kontroll (kaalud 7, 3, 1 paremalt vasakule).</summary>
+    public static bool IsValidReference(string r)
+    {
+        if (r.Length is < 2 or > 20 || !r.All(char.IsAsciiDigit))
+            return false;
+        int[] w = [7, 3, 1];
+        var body = r[..^1];
+        var sum = 0;
+        for (var i = 0; i < body.Length; i++)
+            sum += (body[body.Length - 1 - i] - '0') * w[i % 3];
+        return (10 - sum % 10) % 10 == r[^1] - '0';
+    }
+
     /// <summary>Salvesta (või tühja väärtusega kustuta) Claude'i API võti.</summary>
     public async Task SetApiKeyAsync(Guid organizationId, string? apiKey, CancellationToken ct = default)
     {

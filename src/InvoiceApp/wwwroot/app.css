@@ -269,3 +269,34 @@ ul.chips li button { border: 0; background: none; font: inherit; font-size: 1.1r
 .month-card .inline-form { margin: .5rem 0; }
 .mailbox { margin-bottom: 1.25rem; }
 .device-code { font-size: 2rem; font-weight: 800; font-stretch: 80%; letter-spacing: .12em; color: var(--binding); margin: .5rem 0; }
+
+/* ── Kuu sulgemine: kontrollnimekiri nagu raamatupidaja linnukesed veerisel ── */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.close-card { background: var(--sheet); border: 1px solid var(--rule); border-left: 6px double var(--margin); padding: 1.1rem 1.4rem; margin: 0 0 2rem; }
+.close-card.ready { border-left-color: var(--ok); }
+.close-card h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
+ol.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+ol.checklist li { display: grid; grid-template-columns: 1.6rem minmax(9rem, 14rem) minmax(0, 1fr) auto; gap: .75rem; align-items: baseline; padding: .45rem 0; border-bottom: 1px solid var(--rule); }
+ol.checklist .tick { font-weight: 800; text-align: center; }
+ol.checklist li.done .tick, ol.checklist li.notneeded .tick { color: var(--ok); }
+ol.checklist li.notneeded { color: var(--ink-soft); }
+ol.checklist li.problem .tick { color: var(--margin); }
+ol.checklist li.todo .tick { color: var(--amber); }
+.close-card .pay { margin: .9rem 0 0; display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: baseline; }
+
+ul.findings { list-style: none; padding: 0; margin: 0 0 1.5rem; max-width: 80ch; }
+ul.findings li { padding: .55rem .9rem; border-left: 4px solid var(--rule-strong); background: var(--sheet); margin-bottom: .4rem; }
+ul.findings li.bad { border-color: var(--margin); }
+ul.findings li.warn { border-color: var(--amber); }
+
+.ledger.bank td strong { font-weight: 620; }
+.ledger .num.in { color: var(--ok); }
+.ledger .num.out { color: var(--ink); }
+.row-actions { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .25rem; font-size: .9rem; }
+.bank-edit { margin-top: .6rem; padding: .75rem .9rem; border: 1px dashed var(--rule-strong); background: #f6faf7; display: grid; gap: .5rem; max-width: 46rem; }
+.bank-edit label { display: grid; gap: .2rem; }
+
+@media (max-width: 760px) {
+  ol.checklist li { grid-template-columns: 1.6rem minmax(0, 1fr); }
+  ol.checklist li > span:not(.tick), ol.checklist li > a { grid-column: 2; }
+}

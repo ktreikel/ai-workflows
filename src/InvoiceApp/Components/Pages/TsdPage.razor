@@ -1,0 +1,335 @@
+@page "/tsd/{Key}"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@using System.Globalization
+@inject PayrollService Payroll
+@inject BankService Bank
+@inject OrganizationSettings Settings
+
+<PageTitle>Palk ja TSD @(period?.DisplayName) – Arved</PageTitle>
+
+@if (period is null)
+{
+    <h1>Sellist kuud ei leitud</h1>
+}
+else
+{
+    <header class="page-head month-nav">
+        <a class="step" href="@($"tsd/{Shift(-1).Key}")" aria-label="@($"Eelmine: {Shift(-1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+        <h1>Palk ja TSD · @period.DisplayName</h1>
+        <a class="step" href="@($"tsd/{Shift(1).Key}")" aria-label="@($"Järgmine: {Shift(1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+    </header>
+    <p class="lede">TSD on kassapõhine: siia läheb see, mis <b>@period.DisplayName</b> pangast välja maksti. Esitada ja tasuda @(report?.DueDate.ToString("dd.MM.yyyy")).</p>
+
+    @if (message is not null)
+    {
+        <p class="notice @(ok ? "good" : "bad")">@message</p>
+    }
+    @if (error is not null)
+    {
+        <p class="notice bad">@error</p>
+    }
+    else if (report is not null)
+    {
+        @if (report.Findings.Count > 0)
+        {
+            <ul class="findings">
+                @foreach (var f in report.Findings)
+                {
+                    <li class="@f.Severity.ToString().ToLowerInvariant()">@f.Text @if (f.Link is not null) { <a href="@f.Link">Ava</a> }</li>
+                }
+            </ul>
+        }
+
+        <div class="desk-grid">
+            <section class="intake">
+                <h2>Palk</h2>
+                @if (people.Count == 0)
+                {
+                    <p class="empty">Inimesi pole. Lisa need lehel <a href="inimesed">Inimesed</a>.</p>
+                }
+                else
+                {
+                    @if (report.Payroll.Count > 0)
+                    {
+                        <table class="ledger">
+                            <thead><tr><th>Kes, mis kuu eest</th><th class="num">Bruto</th><th class="num">Kinni peetud</th><th class="num">Neto</th><th class="num">Tööandja maksud</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var l in report.Payroll)
+                                {
+                                    var r = l.Result;
+                                    <tr>
+                                        <td>@l.Person.Name <span class="why">@Period.Parse(l.Entry.WorkPeriod).DisplayName eest</span></td>
+                                        <td class="num">@M(r.Gross)</td>
+                                        <td class="num">@M(r.IncomeTax + r.Pension + r.UnemploymentEmployee)
+                                            <span class="vat">TM @M(r.IncomeTax) · II s @M(r.Pension) · TK @M(r.UnemploymentEmployee)</span></td>
+                                        <td class="num"><b>@M(r.Net)</b></td>
+                                        <td class="num">@M(r.SocialTax + r.UnemploymentEmployer)
+                                            <span class="vat">SM @M(r.SocialTax)@(r.SocialTaxBase > r.Gross ? $" (miinimum {M(r.SocialTaxBase)})" : "") · TK @M(r.UnemploymentEmployer)</span></td>
+                                        <td><button type="button" class="link" @onclick="() => RemovePayrollAsync(l.Entry)">Eemalda</button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    <form class="invoice-form" @onsubmit="AddPayrollAsync">
+                        <div class="row">
+                            <label>Inimene
+                                <select @bind="payPerson" @bind:after="PersonChanged">
+                                    @foreach (var p in people)
+                                    {
+                                        <option value="@p.Id">@p.Name</option>
+                                    }
+                                </select>
+                            </label>
+                            <label>Mis kuu töö eest
+                                <input type="month" @bind="payWork" @bind:format="yyyy-MM" />
+                            </label>
+                            <label>Bruto (€)
+                                <input type="number" step="0.01" min="0" @bind="payGross" />
+                            </label>
+                        </div>
+                        @if (Preview() is { } pv)
+                        {
+                            <p class="muted small">Neto @M(pv.Net) € · tulumaks @M(pv.IncomeTax) · II sammas @M(pv.Pension) · töötuskindlustus @M(pv.UnemploymentEmployee) · sotsiaalmaks @M(pv.SocialTax) · tööandja kulu kokku @M(pv.EmployerCost) €</p>
+                        }
+                        <div class="actions"><button type="submit" class="btn primary small">Lisa palk sellesse kuusse</button></div>
+                    </form>
+                }
+
+                @if (report.Dividends.Count > 0)
+                {
+                    <h2>Dividendid <span class="count">TSD lisa 7</span></h2>
+                    <table class="ledger">
+                        <thead><tr><th>Kuupäev</th><th>Kellele</th><th class="num">Väljamakstud</th><th class="num">Tulumaks 22/78</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in report.Dividends)
+                            {
+                                <tr><td>@d.Date.ToString("dd.MM")</td><td>@(d.Person?.Name ?? "—")</td><td class="num">@M(d.Net)</td><td class="num">@M(d.CorporateTax)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                @if (report.Benefits.Count > 0)
+                {
+                    <h2>Erisoodustused <span class="count">TSD lisa 4</span></h2>
+                    <table class="ledger">
+                        <thead><tr><th>Mis</th><th class="num">Hind</th><th class="num">Tulumaks 22/78</th><th class="num">Sotsiaalmaks</th></tr></thead>
+                        <tbody>
+                            @foreach (var b in report.Benefits)
+                            {
+                                <tr><td>@b.What @if (b.Code is not null) { <span class="why">kood @b.Code</span> }</td><td class="num">@M(b.Tax.Value)</td><td class="num">@M(b.Tax.IncomeTax)</td><td class="num">@M(b.Tax.SocialTax)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                <h2>Sõidupäevik <span class="count">isiklik auto</span></h2>
+                @if (report.Mileage.Count > 0)
+                {
+                    <ul class="index">
+                        @foreach (var m in report.Mileage)
+                        {
+                            <li><span>@m.Person.Name, @Period.Parse(m.ForPeriod).DisplayName: @m.Result.Kilometres.ToString("N1", Et) km, makstud @M(m.Result.Paid) €</span>
+                                <span>maksuvaba @M(m.Result.TaxFree)@(m.Result.Excess > 0 ? $", üle piiri {M(m.Result.Excess)}" : "")</span></li>
+                        }
+                    </ul>
+                }
+                @if (trips.Count > 0)
+                {
+                    <table class="ledger">
+                        <thead><tr><th>Kuupäev</th><th>Marsruut ja eesmärk</th><th class="num">km</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var t in trips)
+                            {
+                                <tr>
+                                    <td>@t.Date.ToString("dd.MM")</td>
+                                    <td>@t.Route <span class="why">@t.Purpose@(t.OdometerStart is { } s && t.OdometerEnd is { } e ? $" · odomeeter {s}–{e}" : "") · @people.FirstOrDefault(p => p.Id == t.PersonId)?.Name</span></td>
+                                    <td class="num">@t.Kilometres.ToString("N1", Et)</td>
+                                    <td><button type="button" class="link" @onclick="() => DeleteTripAsync(t)">Kustuta</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="muted small">Näha on @Shift(-1).DisplayName ja @period.DisplayName sõidud. Hüvitis: kuni @M(0.50m) €/km, kuid mitte üle 550 € kuus.</p>
+                }
+                @if (people.Count > 0)
+                {
+                    <form class="invoice-form" @onsubmit="AddTripAsync">
+                        <p class="muted small">Sõitja: @(people.FirstOrDefault(p => p.Id == payPerson)?.Name) (vali ülal palga vormis)</p>
+                        <div class="row">
+                            <label>Kuupäev <input type="date" @bind="tripDate" /></label>
+                            <label>Marsruut <input @bind="tripRoute" placeholder="Tallinn – Tartu – Tallinn" /></label>
+                            <label>Eesmärk <input @bind="tripPurpose" placeholder="kohtumine kliendiga X" /></label>
+                        </div>
+                        <div class="row">
+                            <label>Odomeeter algus <input type="number" @bind="tripStart" /></label>
+                            <label>Odomeeter lõpp <input type="number" @bind="tripEnd" /></label>
+                            <label>km (kui odomeetrit pole) <input type="number" step="0.1" @bind="tripKm" /></label>
+                        </div>
+                        <div class="actions"><button type="submit" class="btn small">Lisa sõit</button></div>
+                    </form>
+                }
+            </section>
+
+            <aside class="month-card">
+                <h2>Tasuda</h2>
+                <dl class="totals">
+                    <dt>Tulumaks (kinni peetud)</dt><dd>@M(report.IncomeTaxWithheld)</dd>
+                    <dt>Kogumispension (II sammas)</dt><dd>@M(report.Pension)</dd>
+                    <dt>Töötuskindlustus</dt><dd>@M(report.UnemploymentEmployee + report.UnemploymentEmployer)</dd>
+                    <dt>Sotsiaalmaks</dt><dd>@M(report.SocialTax)</dd>
+                    <dt>Ettevõtte tulumaks</dt><dd>@M(report.CorporateIncomeTax)</dd>
+                    <dt class="sum">Kokku @report.DueDate.ToString("dd.MM")</dt><dd class="sum">@M(report.Total) €</dd>
+                </dl>
+
+                <h3>Kuidas esitada</h3>
+                @if (report.IsEmpty)
+                {
+                    <p class="aside">Sel kuul pole midagi deklareerida. Kui sul pole töötajaid, ei pea TSD-d esitama.</p>
+                }
+                else
+                {
+                    <ol class="steps small">
+                        <li>e-MTA → Tulu- ja sotsiaalmaks → TSD → @period.DisplayName.</li>
+                        @foreach (var l in report.Payroll)
+                        {
+                            <li><b>Väljamaksed</b> → lisa: @l.Person.Name, isikukood
+                                @if (revealed.Contains(l.Person.Id)) { <code>@Payroll.PersonalCode(l.Person)</code> }
+                                else if (l.Person.PersonalCodeHint is not null) { <button type="button" class="link" @onclick="() => revealed.Add(l.Person.Id)">näita</button> }
+                                else { <span class="bad-text">puudub (lisa lehel Inimesed)</span> },
+                                @(l.Person.Contract == ContractType.Employment ? "väljamakse liik 10 (töötasu)" : "juhatuse liikme tasu"),
+                                bruto <b>@M(l.Result.Gross)</b>, maksuvaba tulu @M(l.Result.TaxFreeApplied), II sammas @((l.Person.PensionRate * 100).ToString("0"))%@(salaryDates.TryGetValue(l.Person.Id, out var paidOn) ? $", väljamakse kuupäev {paidOn:dd.MM.yyyy}" : "").</li>
+                        }
+                        @if (report.Benefits.Count > 0)
+                        {
+                            <li><b>Lisa 4</b> (erisoodustused): hind kokku @M(report.Benefits.Sum(b => b.Tax.Value)) €@(report.Benefits.Any(b => b.Code == "4030") ? ", isikliku auto hüvitis üle piirmäära koodil 4030" : "").</li>
+                        }
+                        @if (report.Dividends.Count > 0)
+                        {
+                            <li><b>Lisa 7</b> (dividendid): väljamakstud @M(report.Dividends.Sum(d => d.Net)) €, tulumaks @M(report.Dividends.Sum(d => d.CorporateTax)) €.</li>
+                        }
+                        <li>Võrdle e-MTA arvutatud summasid siinsetega. Kui klapivad, kinnita TSD.</li>
+                        <li>Kanna @M(report.Total) € Maksu- ja Tolliametile@(reference is null ? "" : $", viitenumber {reference}") hiljemalt @report.DueDate.ToString("dd.MM.yyyy").
+                            @if (reference is null) { <a href="inimesed">Lisa viitenumber</a> }</li>
+                    </ol>
+                }
+                <p class="aside">Programm arvutab MTA reeglite järgi (@report.Year.Year: tulumaks 22%, sotsiaalmaks 33%, miinimum @M(report.Year.SocialTaxMonthlyBase) € kuus). Deklaratsiooni õigsuse eest vastutab ettevõte.</p>
+                <p><a class="btn quiet small" href="@($"pank/{period.Key}")">Pank</a> <a class="btn quiet small" href="@($"kuu/{period.Key}")">Kuu kontroll</a></p>
+            </aside>
+        </div>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
+
+    [Parameter] public string Key { get; set; } = "";
+
+    private Period? period;
+    private TsdReport? report;
+    private IReadOnlyList<Person> people = [];
+    private IReadOnlyList<Trip> trips = [];
+    private Dictionary<Guid, DateOnly> salaryDates = [];
+    private HashSet<Guid> revealed = [];
+    private string? message, error, reference;
+    private bool ok;
+
+    private Guid payPerson;
+    private DateTime? payWork;
+    private decimal? payGross;
+
+    private DateOnly tripDate = Period.Today();
+    private string? tripRoute, tripPurpose;
+    private int? tripStart, tripEnd;
+    private decimal? tripKm;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { period = Period.Parse(Key); }
+        catch (FormatException) { period = null; return; }
+        var prev = Shift(-1).From;
+        payWork = new DateTime(prev.Year, prev.Month, 1);
+        tripDate = Period.Today() <= period.ToInclusive && Period.Today() >= period.From ? Period.Today() : period.From;
+        revealed = [];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        people = await Payroll.PeopleAsync(orgId);
+        reference = (await Settings.GetAsync(orgId))?.TaxReferenceNumber;
+        trips = await Payroll.TripsAsync(orgId, Shift(-1).From, period!.ToInclusive);
+        if (payPerson == Guid.Empty && people.Count > 0)
+        {
+            payPerson = people[0].Id;
+            PersonChanged();
+        }
+        try
+        {
+            report = await Payroll.BuildTsdAsync(orgId, period);
+            error = null;
+            salaryDates = (await Bank.ListAsync(orgId, period))
+                .Where(t => t.Kind == BankKind.Salary && t.PersonId is not null && t.Confirmed)
+                .GroupBy(t => t.PersonId!.Value)
+                .ToDictionary(g => g.Key, g => g.Max(t => t.BookingDate));
+        }
+        catch (NotSupportedException ex) { error = ex.Message; report = null; }
+    }
+
+    private void PersonChanged() => payGross = people.FirstOrDefault(p => p.Id == payPerson)?.MonthlyGross;
+
+    private PayrollResult? Preview()
+    {
+        if (payGross is not { } g || g <= 0 || report is null || people.FirstOrDefault(p => p.Id == payPerson) is not { } person)
+            return null;
+        return EstonianPayroll.Calculate(TsdReport.Input(person, g), report.Year);
+    }
+
+    private async Task AddPayrollAsync()
+    {
+        try
+        {
+            if (payWork is not { } w || payGross is not { } g)
+                throw new InvalidOperationException("Vali kuu ja sisesta brutopalk.");
+            await Payroll.SetPayrollAsync(await OrganizationIdAsync(), payPerson, period!, Period.Month(w.Year, w.Month), g);
+            (ok, message) = (true, "Palk lisatud.");
+        }
+        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+        await LoadAsync();
+    }
+
+    private async Task RemovePayrollAsync(PayrollEntry e)
+    {
+        await Payroll.SetPayrollAsync(await OrganizationIdAsync(), e.PersonId, Period.Parse(e.PaidPeriod), Period.Parse(e.WorkPeriod), null);
+        await LoadAsync();
+    }
+
+    private async Task AddTripAsync()
+    {
+        try
+        {
+            await Payroll.AddTripAsync(await OrganizationIdAsync(), payPerson, tripDate, tripRoute ?? "", tripPurpose ?? "", tripKm ?? 0, tripStart, tripEnd);
+            (ok, message) = (true, "Sõit lisatud.");
+            (tripRoute, tripPurpose, tripKm, tripStart, tripEnd) = (null, null, null, tripEnd, null);
+        }
+        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+        await LoadAsync();
+    }
+
+    private async Task DeleteTripAsync(Trip t)
+    {
+        await Payroll.DeleteTripAsync(await OrganizationIdAsync(), t.Id);
+        await LoadAsync();
+    }
+
+    private static string M(decimal v) => v.ToString("N2", Et);
+
+    private Period Shift(int months)
+    {
+        var d = period!.From.AddMonths(months);
+        return Period.Month(d.Year, d.Month);
+    }
+}
