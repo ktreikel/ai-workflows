@@ -1,0 +1,15 @@
+<span class="badge @Status.ToString().ToLowerInvariant()">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public DocumentStatus Status { get; set; }
+
+    private string Label => Status switch
+    {
+        DocumentStatus.Processing => "Loen…",
+        DocumentStatus.NeedsReview => "Vaata üle",
+        DocumentStatus.Confirmed => "Kinnitatud",
+        DocumentStatus.Rejected => "Kõrvale jäetud",
+        DocumentStatus.Failed => "Viga",
+        _ => Status.ToString(),
+    };
+}

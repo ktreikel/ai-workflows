@@ -1,0 +1,17 @@
+# Kohalik arendusandmebaas rakendusele (src/InvoiceApp).
+#   docker compose up -d
+# Parool on AINULT kohalikuks arenduseks. Tootmises tuleb ühendus keskkonnamuutujast.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: arved
+      POSTGRES_USER: arved
+      POSTGRES_PASSWORD: arved_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - arved-db:/var/lib/postgresql/data
+
+volumes:
+  arved-db:

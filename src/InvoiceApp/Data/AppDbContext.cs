@@ -1,0 +1,68 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace InvoiceApp.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<AppUser>(options)
+{
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<Document> Documents => Set<Document>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        builder.Entity<Organization>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.RegCode).HasMaxLength(20);
+            e.Property(x => x.VatNumber).HasMaxLength(20);
+        });
+
+        builder.Entity<AppUser>()
+            .HasOne(u => u.Organization)
+            .WithMany()
+            .HasForeignKey(u => u.OrganizationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Document>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+
+            // Sama fail ühe organisatsiooni sees ainult üks kord (duplikaatide kaitse andmebaasi tasemel).
+            e.HasIndex(x => new { x.OrganizationId, x.Sha256 }).IsUnique();
+            // Kuu vaade: organisatsioon + kuupäev.
+            e.HasIndex(x => new { x.OrganizationId, x.AccountingDate });
+
+            e.Property(x => x.FileName).HasMaxLength(300);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+            e.Property(x => x.StoragePath).HasMaxLength(500);
+            e.Property(x => x.GmailMessageId).HasMaxLength(100);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.Property(x => x.StatusReason).HasMaxLength(1000);
+
+            // Enumid tekstina – andmebaasis loetav ja ei lähe katki, kui enumi järjekord muutub.
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Direction).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(20);
+
+            e.OwnsOne(x => x.Data, d =>
+            {
+                d.Property(x => x.DocumentType).HasConversion<string>().HasMaxLength(30);
+                d.Property(x => x.SupplierName).HasMaxLength(300);
+                d.Property(x => x.SupplierRegCode).HasMaxLength(30);
+                d.Property(x => x.SupplierCountry).HasMaxLength(2);
+                d.Property(x => x.SupplierVatNumber).HasMaxLength(30);
+                d.Property(x => x.BuyerName).HasMaxLength(300);
+                d.Property(x => x.BuyerRegCode).HasMaxLength(30);
+                d.Property(x => x.InvoiceNumber).HasMaxLength(100);
+                d.Property(x => x.Currency).HasMaxLength(3);
+                d.Property(x => x.NetAmount).HasPrecision(18, 2);
+                d.Property(x => x.VatAmount).HasPrecision(18, 2);
+                d.Property(x => x.TotalAmount).HasPrecision(18, 2);
+                d.Property(x => x.Notes).HasMaxLength(2000);
+            });
+            e.Navigation(x => x.Data).IsRequired();
+        });
+    }
+}

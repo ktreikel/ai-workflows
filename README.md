@@ -12,6 +12,7 @@
 | **1** | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik, kulu, prompt caching |
 | **2** | [Arved Gmailist raamatupidajale](docs/02-arved-gmailist.md) | PDF-id Claude'iga, mudel tuvastab ja kood otsustab, Gmail API (OAuth), duplikaadid, inimene kinnitab |
 | **3** | [Käibemaksu tehinguread](docs/03-kaibemaks.md) | ärireeglid koodis koos selgitusega, CSV Excelile, mudeli ja koodi ühine eval |
+| **4** | [Arvete rakendus](docs/04-rakendus.md) | Blazor, PostgreSQL + EF Core, mitme kliendi eraldatus, taustatöö, inimene kinnitab |
 | 3 | Salvestus ja olek | EF Core, töövoo olekud, auditlogi |
 | 4 | Tegevused ja tööriistad | tool use, CRM-kanne, vastuse mustand, inimkinnitus |
 | 5 | Tootmisse | Docker, Kubernetes, logid ja kulud, eval CI-s |
@@ -59,6 +60,7 @@ dotnet run --project src/EmailTriage.Cli -- eval --no-cache
 
 ```
 src/AiWorkflows.Core/        ühine: tokenite arvestus ja hinnad
+src/InvoiceApp/               veebirakendus (Blazor + PostgreSQL) – vt docs/04
 src/InvoiceCollector/        arvete koguja (2. etapp)
   InvoiceExtraction.cs       skeem: mida mudel PDF-ist loeb                 ← 🧩
   InvoicePrompt.cs           prompt                                         ← 🧩

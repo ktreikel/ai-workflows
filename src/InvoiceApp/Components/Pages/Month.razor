@@ -1,0 +1,117 @@
+@page "/kuu/{Key}"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@implements IDisposable
+@using System.Globalization
+@inject DocumentService Documents
+
+<PageTitle>@(period?.DisplayName ?? Key) – Arved</PageTitle>
+
+@if (period is null)
+{
+    <h1>Vigane kuu</h1>
+    <p>Kuu peab olema kujul YYYY-MM, nt <a href="kuu/2026-11">2026-11</a>.</p>
+}
+else
+{
+    <div class="month-nav">
+        <a href="@($"kuu/{Shift(-1).Key}")">← @Shift(-1).DisplayName</a>
+        <h1>@period.DisplayName</h1>
+        <a href="@($"kuu/{Shift(1).Key}")">@Shift(1).DisplayName →</a>
+    </div>
+
+    <UploadBox OnUploaded="LoadAsync" />
+
+    @if (report is not null)
+    {
+        <section class="summary">
+            <h2>Käibemaks (kinnitatud arvetest)</h2>
+
+            @if (report.UnconfirmedCount > 0)
+            {
+                <p class="warning">@report.UnconfirmedCount dokumenti on kinnitamata – need ei ole kokkuvõttes.</p>
+            }
+            @if (report.NonEurCount > 0)
+            {
+                <p class="warning">@report.NonEurCount arvet on muus valuutas kui EUR – need ei ole KMD hinnangus, teisenda eurodeks.</p>
+            }
+
+            <dl class="kmd">
+                <dt>Müügi käibemaks</dt><dd>@Money(report.OutputVat)</dd>
+                <dt>Pöördmaksustatav KM (juurde)</dt><dd>@Money(report.ReverseChargeVat)</dd>
+                <dt>Sisendkäibemaks (maha)</dt><dd>@("−" + Money(report.InputVat))</dd>
+                <dt class="total">@(report.Payable >= 0 ? "Tasuda (hinnang)" : "Enammakse (hinnang)")</dt>
+                <dd class="total">@Money(Math.Abs(report.Payable))</dd>
+            </dl>
+
+            @if (report.Summary.Count > 0)
+            {
+                <table class="docs">
+                    <thead><tr><th>Käsitlus</th><th class="num">Arveid</th><th class="num">Ilma KM-ta</th><th class="num">Müügi KM</th><th class="num">Sisend-KM</th><th class="num">Pöörd-KM</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in report.Summary)
+                        {
+                            <tr>
+                                <td>@VatClassifier.Label(s.Treatment)</td><td class="num">@s.Count</td>
+                                <td class="num">@Money(s.Net)</td><td class="num">@Money(s.OutputVat)</td>
+                                <td class="num">@Money(s.InputVat)</td><td class="num">@Money(s.ReverseChargeVat)</td><td>@s.Currency</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p><a class="button" href="@($"api/months/{period.Key}/csv")" download>Laadi alla CSV (Excel)</a></p>
+            }
+            <p class="muted">Hinnang põhineb lihtsustatud reeglitel. KMD esitamise eest vastutab ettevõte.</p>
+        </section>
+    }
+
+    <h2>Arved</h2>
+    <DocumentTable Items="documents" EmptyText="Selles kuus arveid pole." />
+
+    <p class="muted">Gmaili import nupuga tuleb järgmises versioonis.</p>
+}
+
+@code {
+    private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
+
+    [Parameter] public string Key { get; set; } = "";
+
+    private Period? period;
+    private IReadOnlyList<Document> documents = [];
+    private MonthReport? report;
+    private Timer? timer;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { period = Period.Parse(Key); }
+        catch (FormatException) { period = null; return; }
+        await LoadAsync();
+
+        timer ??= new Timer(_ => InvokeAsync(async () =>
+        {
+            if (documents.Any(d => d.Status == DocumentStatus.Processing))
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private async Task LoadAsync()
+    {
+        if (period is null)
+            return;
+        documents = await Documents.ListAsync(await OrganizationIdAsync(), period);
+        report = MonthReport.Build(period, documents);
+    }
+
+    private Period Shift(int months)
+    {
+        var d = period!.From.AddMonths(months);
+        return Period.Month(d.Year, d.Month);
+    }
+
+    private static string Money(decimal value) => value.ToString("N2", Et) + " €";
+
+    public void Dispose() => timer?.Dispose();
+}

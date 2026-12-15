@@ -1,0 +1,65 @@
+@page "/"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@implements IDisposable
+@inject DocumentService Documents
+
+<PageTitle>Ülevaade – Arved</PageTitle>
+
+<h1>Ülevaade</h1>
+
+<UploadBox OnUploaded="LoadAsync" />
+
+<h2>Vajab tähelepanu</h2>
+<DocumentTable Items="open" EmptyText="Kõik on üle vaadatud. 🎉" />
+
+<h2>Kuud</h2>
+@if (months.Count == 0)
+{
+    <p class="muted">Arveid veel pole – laadi üles esimesed.</p>
+}
+else
+{
+    <ul class="months">
+        @foreach (var m in months)
+        {
+            <li>
+                <a href="@($"kuu/{m.Key}")">@Period.Parse(m.Key).DisplayName</a>
+                <span class="muted">@m.Total dokumenti</span>
+                @if (m.NeedsAttention > 0)
+                {
+                    <span class="badge needsreview">@m.NeedsAttention ootab</span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<Document> open = [];
+    private IReadOnlyList<MonthInfo> months = [];
+    private Timer? timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        // Kuni mõni dokument on lugemisel, värskenda iga 2 s (Claude vastab paari sekundiga).
+        timer = new Timer(_ => InvokeAsync(async () =>
+        {
+            if (open.Any(d => d.Status == DocumentStatus.Processing))
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private async Task LoadAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        open = await Documents.ListOpenAsync(orgId);
+        months = await Documents.MonthsAsync(orgId);
+    }
+
+    public void Dispose() => timer?.Dispose();
+}

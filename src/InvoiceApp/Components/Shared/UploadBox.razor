@@ -1,0 +1,51 @@
+@inherits OrgComponentBase
+@inject DocumentService Documents
+
+<div class="upload">
+    <label class="dropzone">
+        <InputFile OnChange="UploadAsync" multiple accept="application/pdf,.pdf" disabled="@busy" />
+        <span>@(busy ? "Laen üles…" : "Lohista PDF-arved siia või klõpsa (ostu- ja müügiarved)")</span>
+    </label>
+
+    @foreach (var m in messages)
+    {
+        <p class="@(m.Ok ? "ok" : "error")">@m.Text</p>
+    }
+</div>
+
+@code {
+    /// <summary>Kutsutakse pärast üleslaadimist, et leht saaks nimekirja värskendada.</summary>
+    [Parameter] public EventCallback OnUploaded { get; set; }
+
+    private bool busy;
+    private List<(bool Ok, string Text)> messages = [];
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        busy = true;
+        messages = [];
+        var orgId = await OrganizationIdAsync();
+
+        foreach (var file in e.GetMultipleFiles(maximumFileCount: 50))
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream(DocumentService.MaxFileBytes);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+
+                var result = await Documents.UploadAsync(orgId, file.Name, buffer.ToArray(), DocumentSource.Upload);
+                messages.Add(result.Duplicate
+                    ? (true, $"{file.Name}: on juba olemas")
+                    : (true, $"{file.Name}: üles laaditud, Claude loeb…"));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException)
+            {
+                messages.Add((false, $"{file.Name}: {ex.Message}"));
+            }
+        }
+
+        busy = false;
+        await OnUploaded.InvokeAsync();
+    }
+}

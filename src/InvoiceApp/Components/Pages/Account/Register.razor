@@ -1,0 +1,78 @@
+@page "/register"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<AppUser> UserManager
+@inject SignInManager<AppUser> SignInManager
+@inject AppDbContext Db
+@inject NavigationManager Navigation
+
+<PageTitle>Registreeri – Arved</PageTitle>
+
+<section class="auth">
+    <h1>Registreeri ettevõte</h1>
+
+    @foreach (var e in errors)
+    {
+        <p class="error">@e</p>
+    }
+
+    <EditForm Model="Input" method="post" OnValidSubmit="RegisterAsync" FormName="register">
+        <DataAnnotationsValidator />
+        <label>Ettevõtte nimi <InputText @bind-Value="Input.CompanyName" placeholder="Bilderman grupp OÜ" /></label>
+        <ValidationMessage For="() => Input.CompanyName" />
+        <label>Registrikood <InputText @bind-Value="Input.RegCode" placeholder="14827364" /></label>
+        <ValidationMessage For="() => Input.RegCode" />
+        <label>E-post <InputText @bind-Value="Input.Email" autocomplete="username" /></label>
+        <ValidationMessage For="() => Input.Email" />
+        <label>Parool (vähemalt 10 märki) <InputText type="password" @bind-Value="Input.Password" autocomplete="new-password" /></label>
+        <ValidationMessage For="() => Input.Password" />
+        <button type="submit" class="primary">Loo konto</button>
+    </EditForm>
+
+    <p>Konto olemas? <a href="login">Logi sisse</a></p>
+</section>
+
+@code {
+    [SupplyParameterFromForm]
+    private RegisterModel Input { get; set; } = new();
+
+    private List<string> errors = [];
+
+    private async Task RegisterAsync()
+    {
+        // Organisatsioon ja kasutaja koos – kas mõlemad või kumbki.
+        await using var tx = await Db.Database.BeginTransactionAsync();
+
+        var org = new Organization { Name = Input.CompanyName.Trim(), RegCode = Input.RegCode.Trim() };
+        Db.Organizations.Add(org);
+        await Db.SaveChangesAsync();
+
+        var user = new AppUser { UserName = Input.Email.Trim(), Email = Input.Email.Trim(), OrganizationId = org.Id };
+        var result = await UserManager.CreateAsync(user, Input.Password);
+        if (!result.Succeeded)
+        {
+            errors = result.Errors.Select(e => e.Description).ToList();
+            return; // tehing tühistatakse (rollback), organisatsiooni ei jää
+        }
+
+        await tx.CommitAsync();
+        await SignInManager.SignInAsync(user, isPersistent: true);
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required(ErrorMessage = "Sisesta ettevõtte nimi"), StringLength(200)]
+        public string CompanyName { get; set; } = "";
+
+        [Required(ErrorMessage = "Sisesta registrikood"), RegularExpression(@"^\s*\d{8}\s*$", ErrorMessage = "Eesti registrikood on 8 numbrit")]
+        public string RegCode { get; set; } = "";
+
+        [Required(ErrorMessage = "Sisesta e-post"), EmailAddress(ErrorMessage = "Vigane e-post")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Sisesta parool"), MinLength(10, ErrorMessage = "Vähemalt 10 märki")]
+        public string Password { get; set; } = "";
+    }
+}

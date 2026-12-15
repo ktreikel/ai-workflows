@@ -1,0 +1,130 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace InvoiceApp.Data;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Andmemudel. SaaS-i põhimõte: IGA rida kuulub ühele organisatsioonile (ettevõttele)
+// ja iga päring filtreerib OrganizationId järgi. Üks klient ei tohi kunagi näha
+// teise klienti arveid – vt DocumentServiceTests.Other_organization_cannot_see_document.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// <summary>Klientettevõte (tenant). Selle järgi otsustab InvoiceFilter, kas arve on „meie“ ost või müük.</summary>
+public sealed class Organization
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public required string RegCode { get; set; }
+    public string? VatNumber { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
+}
+
+/// <summary>Kasutaja. v1: üks kasutaja = üks organisatsioon. Hiljem: liikmesused ja rollid.</summary>
+public sealed class AppUser : IdentityUser
+{
+    public Guid OrganizationId { get; set; }
+    public Organization? Organization { get; set; }
+}
+
+public enum DocumentStatus
+{
+    /// <summary>Ootab või on Claude'i juures lugemisel.</summary>
+    Processing,
+
+    /// <summary>Loetud – inimene peab üle vaatama ja kinnitama.</summary>
+    NeedsReview,
+
+    /// <summary>Kinnitatud – läheb kuu kokkuvõttesse ja KMD-sse.</summary>
+    Confirmed,
+
+    /// <summary>Ei ole meie ost/müük (pakkumine, eraisiku arve…). Saab taastada.</summary>
+    Rejected,
+
+    /// <summary>Lugemine ebaõnnestus – vaata Error, proovi uuesti.</summary>
+    Failed,
+}
+
+public enum DocumentSource { Upload, Gmail }
+
+/// <summary>Üks PDF ja sellest loetud (ning inimese parandatud) andmed.</summary>
+public sealed class Document
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+
+    public required string FileName { get; set; }
+    public required string Sha256 { get; set; }
+    public long SizeBytes { get; set; }
+    public required string StoragePath { get; set; }
+
+    public DocumentSource Source { get; set; }
+    public string? GmailMessageId { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public DocumentStatus Status { get; set; } = DocumentStatus.Processing;
+    public InvoiceDirection Direction { get; set; } = InvoiceDirection.Purchase;
+
+    /// <summary>Miks kood nii otsustas („ostja registrikood klapib“ …) või miks lugemine ebaõnnestus.</summary>
+    public string? StatusReason { get; set; }
+
+    /// <summary>Raamatupidamise kuupäev: arve kuupäev või, kui puudub, saabumise päev. Selle järgi kuu.</summary>
+    public DateOnly AccountingDate { get; set; }
+
+    /// <summary>Andmed, mida inimene näeb ja parandab.</summary>
+    public InvoiceData Data { get; set; } = new();
+
+    /// <summary>Mudeli algne vastus (JSON) – audit: mida mudel luges vs mida inimene parandas.</summary>
+    public string? ExtractedJson { get; set; }
+    public string? Model { get; set; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+
+    public DateTimeOffset? ConfirmedAt { get; set; }
+}
+
+/// <summary>Sama sisu mis InvoiceExtraction, aga andmebaasi jaoks (kuupäev DateOnly, mitte tekst).</summary>
+public sealed class InvoiceData
+{
+    public DocumentType DocumentType { get; set; } = DocumentType.Other;
+    public string? SupplierName { get; set; }
+    public string? SupplierRegCode { get; set; }
+    public string? SupplierCountry { get; set; }
+    public string? SupplierVatNumber { get; set; }
+    public string? BuyerName { get; set; }
+    public string? BuyerRegCode { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public DateOnly? InvoiceDate { get; set; }
+    public string? Currency { get; set; }
+    public decimal? NetAmount { get; set; }
+    public decimal? VatAmount { get; set; }
+    public decimal? TotalAmount { get; set; }
+    public bool ReverseChargeMentioned { get; set; }
+    public string? Notes { get; set; }
+
+    public InvoiceData Clone() => (InvoiceData)MemberwiseClone();
+
+    /// <summary>
+    /// Kopeerib väärtused olemasolevasse objekti. EF jälgib omatud (owned) objekti –
+    /// uue objektiga asendamise asemel muudame olemasolevat.
+    /// </summary>
+    public void CopyFrom(InvoiceData other)
+    {
+        DocumentType = other.DocumentType;
+        SupplierName = other.SupplierName;
+        SupplierRegCode = other.SupplierRegCode;
+        SupplierCountry = other.SupplierCountry;
+        SupplierVatNumber = other.SupplierVatNumber;
+        BuyerName = other.BuyerName;
+        BuyerRegCode = other.BuyerRegCode;
+        InvoiceNumber = other.InvoiceNumber;
+        InvoiceDate = other.InvoiceDate;
+        Currency = other.Currency;
+        NetAmount = other.NetAmount;
+        VatAmount = other.VatAmount;
+        TotalAmount = other.TotalAmount;
+        ReverseChargeMentioned = other.ReverseChargeMentioned;
+        Notes = other.Notes;
+    }
+}

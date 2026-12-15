@@ -1,0 +1,209 @@
+@page "/dokument/{Id:guid}"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@implements IDisposable
+@inject DocumentService Documents
+@inject NavigationManager Navigation
+
+<PageTitle>@(doc?.FileName ?? "Dokument") – Arved</PageTitle>
+
+@if (notFound)
+{
+    <h1>Dokumenti ei leitud</h1>
+}
+else if (doc is null || data is null)
+{
+    <p>Laen…</p>
+}
+else
+{
+    <p><a href="@($"kuu/{doc.AccountingDate:yyyy-MM}")">← @Period.Month(doc.AccountingDate.Year, doc.AccountingDate.Month).DisplayName</a></p>
+    <h1>@doc.FileName <StatusBadge Status="doc.Status" /></h1>
+    @if (!string.IsNullOrEmpty(doc.StatusReason))
+    {
+        <p class="muted">@doc.StatusReason</p>
+    }
+    @if (message is not null)
+    {
+        <p class="ok">@message</p>
+    }
+
+    <div class="split">
+        <iframe class="pdf" src="@($"api/documents/{doc.Id}/pdf")" title="PDF"></iframe>
+
+        @if (doc.Status == DocumentStatus.Processing)
+        {
+            <p>Claude loeb dokumenti…</p>
+        }
+        else
+        {
+            <EditForm Model="data" OnValidSubmit="SaveAsync" class="invoice-form">
+                <fieldset disabled="@locked">
+                    <div class="row">
+                        <label>Liik
+                            <InputSelect @bind-Value="direction">
+                                <option value="@InvoiceDirection.Purchase">Ostuarve</option>
+                                <option value="@InvoiceDirection.Sale">Müügiarve</option>
+                            </InputSelect>
+                        </label>
+                        <label>Dokument
+                            <InputSelect @bind-Value="data.DocumentType">
+                                @foreach (var t in Enum.GetValues<DocumentType>())
+                                {
+                                    <option value="@t">@TypeLabel(t)</option>
+                                }
+                            </InputSelect>
+                        </label>
+                    </div>
+
+                    <div class="row">
+                        <label>Arve nr <InputText @bind-Value="data.InvoiceNumber" /></label>
+                        <label>Kuupäev <InputDate @bind-Value="data.InvoiceDate" /></label>
+                    </div>
+
+                    <h3>Müüja</h3>
+                    <div class="row">
+                        <label>Nimi <InputText @bind-Value="data.SupplierName" /></label>
+                        <label>Reg.kood <InputText @bind-Value="data.SupplierRegCode" /></label>
+                    </div>
+                    <div class="row">
+                        <label>Riik (EE, IE…) <InputText @bind-Value="data.SupplierCountry" maxlength="2" /></label>
+                        <label>KMKR <InputText @bind-Value="data.SupplierVatNumber" /></label>
+                    </div>
+
+                    <h3>Ostja</h3>
+                    <div class="row">
+                        <label>Nimi <InputText @bind-Value="data.BuyerName" /></label>
+                        <label>Reg.kood <InputText @bind-Value="data.BuyerRegCode" /></label>
+                    </div>
+
+                    <h3>Summad</h3>
+                    <div class="row">
+                        <label>Ilma KM-ta <InputNumber @bind-Value="data.NetAmount" step="0.01" /></label>
+                        <label>KM <InputNumber @bind-Value="data.VatAmount" step="0.01" /></label>
+                        <label>Kokku <InputNumber @bind-Value="data.TotalAmount" step="0.01" /></label>
+                        <label>Valuuta <InputText @bind-Value="data.Currency" maxlength="3" /></label>
+                    </div>
+                    <label class="check"><InputCheckbox @bind-Value="data.ReverseChargeMentioned" /> Arvel on pöördmaksustamise märge</label>
+                    <label>Märkus <InputTextArea @bind-Value="data.Notes" rows="2" /></label>
+                </fieldset>
+
+                <div class="vat-preview @(vat.NeedsAttention ? "attention" : "")">
+                    <strong>@VatClassifier.Label(vat.Treatment)</strong>
+                    <span>@vat.Explanation</span>
+                    @if (SumMismatch)
+                    {
+                        <span class="error">Ilma KM-ta + KM ≠ kokku – kontrolli summasid.</span>
+                    }
+                </div>
+
+                <div class="actions">
+                    @if (!locked)
+                    {
+                        <button type="submit" class="primary" @onclick="() => confirmAfterSave = true">Salvesta ja kinnita</button>
+                        <button type="submit" @onclick="() => confirmAfterSave = false">Salvesta</button>
+                        @if (doc.Status != DocumentStatus.Rejected)
+                        {
+                            <button type="button" @onclick="RejectAsync">Ei ole meie ost/müük</button>
+                        }
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="ReopenAsync">@(doc.Status == DocumentStatus.Confirmed ? "Muuda (ava kinnitus)" : "Taasta")</button>
+                    }
+                    <button type="button" @onclick="ReprocessAsync" title="Claude loeb uuesti – sinu parandused kirjutatakse üle">Loe uuesti</button>
+                    @if (doc.Status != DocumentStatus.Confirmed)
+                    {
+                        <button type="button" class="danger" @onclick="DeleteAsync">Kustuta</button>
+                    }
+                </div>
+            </EditForm>
+
+            @if (doc.ExtractedJson is not null)
+            {
+                <details class="raw">
+                    <summary>Mida Claude luges (algne vastus, @doc.Model, @doc.InputTokens + @doc.OutputTokens tokenit)</summary>
+                    <pre>@doc.ExtractedJson</pre>
+                </details>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Document? doc;
+    private InvoiceData? data;
+    private InvoiceDirection direction;
+    private bool notFound;
+    private bool confirmAfterSave;
+    private string? message;
+    private Timer? timer;
+
+    private bool locked => doc?.Status is DocumentStatus.Confirmed or DocumentStatus.Rejected;
+    private VatLine vat => VatClassifier.Classify(data!.ToExtraction(), direction);
+    private bool SumMismatch => data is { NetAmount: { } n, VatAmount: { } v, TotalAmount: { } t } && Math.Abs(n + v - t) > 0.02m;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+        timer ??= new Timer(_ => InvokeAsync(async () =>
+        {
+            if (doc?.Status == DocumentStatus.Processing)
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private async Task LoadAsync()
+    {
+        doc = await Documents.GetAsync(await OrganizationIdAsync(), Id);
+        notFound = doc is null;
+        data = doc?.Data.Clone();
+        direction = doc?.Direction ?? InvoiceDirection.Purchase;
+    }
+
+    private async Task SaveAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        data!.SupplierCountry = string.IsNullOrWhiteSpace(data.SupplierCountry) ? null : data.SupplierCountry.Trim().ToUpperInvariant();
+        data.Currency = string.IsNullOrWhiteSpace(data.Currency) ? null : data.Currency.Trim().ToUpperInvariant();
+
+        await Documents.SaveAsync(orgId, Id, data, direction);
+        if (confirmAfterSave)
+        {
+            await Documents.ConfirmAsync(orgId, Id);
+            // Kinnitatud → tagasi kuu vaatesse järgmise juurde.
+            Navigation.NavigateTo($"kuu/{(data.InvoiceDate ?? doc!.AccountingDate):yyyy-MM}");
+            return;
+        }
+        await LoadAsync();
+        message = "Salvestatud.";
+    }
+
+    private async Task RejectAsync() { await Documents.RejectAsync(await OrganizationIdAsync(), Id); await LoadAsync(); }
+    private async Task ReopenAsync() { await Documents.ReopenAsync(await OrganizationIdAsync(), Id); await LoadAsync(); }
+    private async Task ReprocessAsync() { await Documents.ReprocessAsync(await OrganizationIdAsync(), Id); await LoadAsync(); }
+
+    private async Task DeleteAsync()
+    {
+        var month = doc!.AccountingDate;
+        if (await Documents.DeleteAsync(await OrganizationIdAsync(), Id))
+            Navigation.NavigateTo($"kuu/{month:yyyy-MM}");
+    }
+
+    private static string TypeLabel(DocumentType t) => t switch
+    {
+        DocumentType.Invoice => "Arve",
+        DocumentType.CreditNote => "Kreeditarve",
+        DocumentType.Receipt => "Kviitung",
+        DocumentType.PaymentReminder => "Meeldetuletus",
+        DocumentType.Quote => "Hinnapakkumine",
+        _ => "Muu",
+    };
+
+    public void Dispose() => timer?.Dispose();
+}

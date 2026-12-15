@@ -1,0 +1,63 @@
+@page "/login"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Logi sisse – Arved</PageTitle>
+
+<section class="auth">
+    <h1>Logi sisse</h1>
+
+    @if (error is not null)
+    {
+        <p class="error">@error</p>
+    }
+
+    <EditForm Model="Input" method="post" OnValidSubmit="LoginAsync" FormName="login">
+        <DataAnnotationsValidator />
+        <label>E-post <InputText @bind-Value="Input.Email" autocomplete="username" /></label>
+        <ValidationMessage For="() => Input.Email" />
+        <label>Parool <InputText type="password" @bind-Value="Input.Password" autocomplete="current-password" /></label>
+        <ValidationMessage For="() => Input.Password" />
+        <button type="submit" class="primary">Logi sisse</button>
+    </EditForm>
+
+    <p>Pole kontot? <a href="register">Registreeri ettevõte</a></p>
+</section>
+
+@code {
+    [SupplyParameterFromForm]
+    private LoginModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? error;
+
+    private async Task LoginAsync()
+    {
+        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, isPersistent: true, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            // Ainult rakenduse-sisene aadress (open redirect'i kaitse).
+            var target = string.IsNullOrEmpty(ReturnUrl) || ReturnUrl.Contains("//") || ReturnUrl.Contains(':') ? "" : ReturnUrl;
+            Navigation.NavigateTo("/" + target.TrimStart('/'), forceLoad: true);
+            return;
+        }
+
+        error = result.IsLockedOut
+            ? "Liiga palju ebaõnnestunud katseid – proovi mõne minuti pärast uuesti."
+            : "Vale e-post või parool.";
+    }
+
+    private sealed class LoginModel
+    {
+        [Required(ErrorMessage = "Sisesta e-post"), EmailAddress(ErrorMessage = "Vigane e-post")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Sisesta parool")]
+        public string Password { get; set; } = "";
+    }
+}

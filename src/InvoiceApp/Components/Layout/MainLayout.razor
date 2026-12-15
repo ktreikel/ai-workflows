@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+
+<header class="top">
+    <a class="brand" href="">Arved</a>
+    <AuthorizeView>
+        <Authorized>
+            <nav>
+                <a href="">Ülevaade</a>
+                <a href="@($"kuu/{Period.PreviousMonth(Period.Today()).Key}")">Eelmine kuu</a>
+            </nav>
+            <form action="logout" method="post" class="logout">
+                <AntiforgeryToken />
+                <span>@context.User.Identity?.Name</span>
+                <button type="submit" class="link">Logi välja</button>
+            </form>
+        </Authorized>
+    </AuthorizeView>
+</header>
+
+<main>
+    @Body
+</main>
+
+<div id="blazor-error-ui">
+    Tekkis viga. <a href="" class="reload">Laadi uuesti</a>
+</div>

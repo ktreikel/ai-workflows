@@ -5,9 +5,11 @@
     <Project Path="src/EmailTriage.Cli/EmailTriage.Cli.csproj" />
     <Project Path="src/InvoiceCollector/InvoiceCollector.csproj" />
     <Project Path="src/InvoiceCollector.Cli/InvoiceCollector.Cli.csproj" />
+    <Project Path="src/InvoiceApp/InvoiceApp.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EmailTriage.Tests/EmailTriage.Tests.csproj" />
     <Project Path="tests/InvoiceCollector.Tests/InvoiceCollector.Tests.csproj" />
+    <Project Path="tests/InvoiceApp.Tests/InvoiceApp.Tests.csproj" />
   </Folder>
 </Solution>
