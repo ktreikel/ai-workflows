@@ -4,10 +4,10 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **EN:** Practical AI automations in C# with the Claude API: e-mail triage, and an invoice pipeline
-> for Estonian small businesses. It takes PDFs from Gmail or uploads, Claude reads them, and plain code
+> for Estonian small businesses. It takes invoices from Gmail or uploads; e-invoice XML is parsed by code, other PDFs are read by an LLM, and plain code
 > decides whether each one is a purchase or a sale and how VAT applies. A person confirms every invoice,
 > and the result is a monthly VAT (KMD) estimate plus a CSV for the accountant. It ships with evals,
-> 120+ tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
+> 140 tests and a downloadable app (no install needed). The docs are in Estonian because the domain (KMD, e-MTA) is Estonian.
 
 Projekti ehitas [Bilderman](https://bilderman.eu) õppe- ja näidisprojektina, et näidata, kuidas AI-automatsioon
 käib päriselt: struktureeritud väljund, evalid, testid ja inimene otsuse juures, mitte ainult demo.
@@ -25,6 +25,9 @@ PDF ─► Claude loeb FAKTE ─► KOOD otsustab ──────────
        (struktureeritud      ost või müük? meie arve?
         väljund, skeem)      see kuu? käibemaksu käsitlus?
 ```
+
+**AI ainult siis, kui vaja:** e-arve (XML: UBL/Peppol, CII/Factur-X, Eesti e-arve, ka PDF-i sisse peidetud XML)
+loetakse **koodiga**. See on täpne, tasuta ja AI-d ei kasutata. Keelemudel loeb ainult PDF-e, millel struktureeritud andmeid pole.
 
 **Mudel on vahetatav:** Claude (vaikimisi), OpenAI või **oma server** OpenAI-ühilduva API-ga (Azure OpenAI, vLLM,
 Ollama, asutuse või riigi keelemudel). Oma serveri puhul ei lahku arve sellest serverist. Kõigi mudelitega töötavad
@@ -59,7 +62,7 @@ Vaja on [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```powershell
 git clone https://github.com/ktreikel/ai-workflows.git
 cd ai-workflows
-dotnet test                                                # 120+ testi, API-t pole vaja
+dotnet test                                                # 140 testi, API-t pole vaja
 dotnet run --project src/InvoiceApp                        # rakendus: http://127.0.0.1:5180
 ```
 

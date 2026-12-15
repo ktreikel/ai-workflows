@@ -51,6 +51,26 @@ Kui keegi saab kätte ainult andmebaasifaili, ei saa ta sealt võtit kätte. Are
 `.github/workflows/release.yml` ehitab iseseisva programmi (self-contained ja single-file) Windowsi, Maci ja Linuxi jaoks.
 Uus versioon tehakse nii: `git tag v0.2.0 && git push origin v0.2.0`. Zip-failid ilmuvad lehele GitHub → Releases.
 
+## E-arve enne AI-d
+
+Paljudele arvetele pole AI-d vaja. **E-arve** on arve masinloetava XML-ina ja `EInvoiceReader` loeb selle koodiga:
+
+| Vorming | Kus kohtab |
+|---|---|
+| UBL 2.1 (EN 16931, Peppol BIS 3) | Euroopa e-arve, Peppol-võrk |
+| UN/CEFACT CII | Factur-X, ZUGFeRD, XRechnung (sageli PDF-i **sees** manusena) |
+| Eesti e-arve (EVS 923) | Eesti pangad, operaatorid, raamatupidamistarkvarad |
+
+Järjekord on `EInvoiceFirstExtractor`-is: kõigepealt XML-fail, siis PDF-i sisse peidetud XML ja alles siis AI.
+E-arve lugemiseks pole API võtit vaja. Kui sama arve on olemas nii AI loetud PDF-ina kui ka e-arvena,
+jääb alles e-arve.
+
+Alates 1. juulist 2025 võib ettevõte, kes on äriregistris märgitud e-arve vastuvõtjaks, eeldada, et talle esitatakse e-arveid.
+E-arved liiguvad tavaliselt e-arve operaatori või raamatupidamistarkvara kaudu. Siia saab XML-faili üles laadida või
+Gmailist importida, kui saatja paneb selle kirjale manusena.
+
+Turvalisus: XML tuleb võõralt saatjalt, seega on DTD keelatud (XXE kaitse). Test `Dtd_is_refused_xxe_protection` kontrollib seda.
+
 ## Mudelid: Claude, OpenAI või oma server
 
 Lehel **Seaded → Kes arveid loeb** saab valida:
