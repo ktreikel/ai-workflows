@@ -41,7 +41,7 @@ public sealed class ClaudeEmailClassifier(AnthropicClient client, ClassifierOpti
             Model = options.Model,
             MaxTokens = options.MaxTokens,
             // API parameeter „system“ = sinu juhised. Listina, et saaks lisada vahemälu märgendi.
-            // cache_control tähendab: „kõik kuni selle plokini (skeem + süsteemiprompt) pane vahemällu“.
+            // cache_control tähendab: „päringu algus kuni selle plokini (k.a süsteemiprompt) pane vahemällu“.
             // Kiri ise tuleb pärast märgendit, nii et see võib iga päringuga erineda.
             System = new List<TextBlockParam>
             {

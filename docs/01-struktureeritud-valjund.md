@@ -139,7 +139,7 @@ System = new List<TextBlockParam>
 },
 ```
 
-- **Esimene päring** kirjutab kõik märgendini (skeem + süsteemiprompt) vahemällu. See on ~25% kallim kui tavaline sisend.
+- **Esimene päring** kirjutab päringu alguse kuni märgendini (k.a süsteemiprompt) vahemällu. See on ~25% kallim kui tavaline sisend.
 - **Järgmised päringud** 5 minuti jooksul loevad selle vahemälust. Haikuga maksab see 10% tavahinnast ja on ka kiirem.
 - **Kiri tuleb pärast märgendit**, nii et see võib iga kord erineda.
 - Vahemällu läheb ainult siis, kui eesliide on piisavalt pikk (Haiku 5.5 puhul vähemalt 512 tokenit).
