@@ -119,7 +119,8 @@ public sealed class ExtractorFactory(OrganizationSettings settings, IHttpClientF
     public IInvoiceExtractor Create(Organization organization) =>
         new InvoiceCollector.EInvoice.EInvoiceFirstExtractor(() => CreateAi(organization));
 
-    IInvoiceExtractor CreateAi(Organization organization) => organization.AiProvider switch
+    /// <summary>Ainult AI osa (testid kontrollivad pakkuja valikut).</summary>
+    public IInvoiceExtractor CreateAi(Organization organization) => organization.AiProvider switch
     {
         AiProvider.OpenAi => new OpenAiCompatibleExtractor(httpClients.CreateClient(HttpClientName), new OpenAiOptions
         {

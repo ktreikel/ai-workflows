@@ -41,7 +41,7 @@ public class AiProviderTests
         var org = (await settings.GetAsync(Bilderman.Id))!;
 
         Assert.True(settings.IsReady(org));
-        Assert.IsType<OpenAiCompatibleExtractor>(factory.Create(org));
+        Assert.IsType<OpenAiCompatibleExtractor>(factory.CreateAi(org));
         Assert.False(org.AiBaseUrl!.EndsWith('/'));
     }
 
@@ -56,13 +56,13 @@ public class AiProviderTests
         await settings.SetProviderAsync(Bilderman.Id, AiProvider.OpenAi, "some-model", null);
         var withoutKey = (await settings.GetAsync(Bilderman.Id))!;
         Assert.False(settings.IsReady(withoutKey));
-        Assert.Throws<InvoiceExtractionException>(() => factory.Create(withoutKey));
+        Assert.Throws<InvoiceExtractionException>(() => factory.CreateAi(withoutKey));
 
         await settings.SetOpenAiKeyAsync(Bilderman.Id, "sk-proj-test-9876");
         var ready = (await settings.GetAsync(Bilderman.Id))!;
         Assert.True(settings.IsReady(ready));
         Assert.Equal("…9876", ready.OpenAiApiKeyHint);
-        Assert.IsType<OpenAiCompatibleExtractor>(factory.Create(ready));
+        Assert.IsType<OpenAiCompatibleExtractor>(factory.CreateAi(ready));
     }
 
     [Fact]
@@ -74,9 +74,10 @@ public class AiProviderTests
         Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", null);
 
         Assert.Equal(AiProvider.Claude, org.AiProvider);
-        Assert.Throws<InvoiceExtractionException>(() => factory.Create(org));   // võtit pole
+        Assert.IsType<InvoiceCollector.EInvoice.EInvoiceFirstExtractor>(factory.Create(org));   // e-arve enne AI-d, ka ilma võtmeta
+        Assert.Throws<InvoiceExtractionException>(() => factory.CreateAi(org));   // võtit pole
 
         await settings.SetApiKeyAsync(Bilderman.Id, "sk-ant-test-1234");
-        Assert.IsType<ClaudeInvoiceExtractor>(factory.Create((await settings.GetAsync(Bilderman.Id))!));
+        Assert.IsType<ClaudeInvoiceExtractor>(factory.CreateAi((await settings.GetAsync(Bilderman.Id))!));
     }
 }
