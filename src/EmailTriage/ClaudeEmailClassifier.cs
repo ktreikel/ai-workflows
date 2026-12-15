@@ -33,7 +33,7 @@ public sealed class ClaudeEmailClassifier(AnthropicClient client, ClassifierOpti
         {
             Model = options.Model,
             MaxTokens = options.MaxTokens,
-            System = TriagePrompt.System,
+            System = TriagePrompt.SystemPrompt,   // API parameeter „system“ = sinu juhised
             Messages = [new UserMessageParam { Content = TriagePrompt.FormatEmail(email) }],
             OutputConfig = options.Effort is null ? null : new OutputConfig { Effort = options.Effort },
         };

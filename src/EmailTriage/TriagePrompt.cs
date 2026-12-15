@@ -18,7 +18,7 @@ public static class TriagePrompt
     //
     // Ära muuda eval-andmestikku, et testid läbi läheksid. Muuda prompti. 🙂
     // ─────────────────────────────────────────────────────────────────────────
-    public const string System = """
+    public const string SystemPrompt = """
         Sa liigitad ettevõtte postkasti saabuvaid e-kirju.
         Määra igale kirjale kategooria ja prioriteet ning tuvasta kirjast olulised andmed.
         """;

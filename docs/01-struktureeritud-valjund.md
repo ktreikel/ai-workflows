@@ -141,7 +141,7 @@ Need on „ärireeglid“, mille järgi eval-andmestiku õiged vastused on mää
 
 ### 🧩 1.1 Kirjuta süsteemiprompt (põhiülesanne)
 
-Fail: `src/EmailTriage/TriagePrompt.cs`, konstant `System`.
+Fail: `src/EmailTriage/TriagePrompt.cs`, konstant `SystemPrompt`.
 
 1. Jooksuta eval praeguse lihtsa promptiga ja **pane tulemus kirja** (see on sinu baastase).
 2. Loe vigade põhjendusi.
