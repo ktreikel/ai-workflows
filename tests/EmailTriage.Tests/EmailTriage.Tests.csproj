@@ -24,4 +24,8 @@
     <None Include="..\..\evals\dataset.json" Link="evals\dataset.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="AiWorkflows" />
+  </ItemGroup>
+
 </Project>

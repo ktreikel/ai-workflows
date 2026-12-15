@@ -1,4 +1,4 @@
-namespace EmailTriage;
+namespace AiWorkflows;
 
 /// <summary>
 /// Hinnangulise kulu arvutamine tokenitest.

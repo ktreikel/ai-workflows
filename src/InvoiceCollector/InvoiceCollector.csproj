@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>InvoiceCollector</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiWorkflows.Core\AiWorkflows.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.21.0" />
+    <!-- Gmail API + OAuth (Google.Apis.Auth tuleb sõltuvusena kaasa) -->
+    <PackageReference Include="Google.Apis.Gmail.v1" Version="1.*" />
+    <!-- E-kirja (MIME) koostamine koos manustega -->
+    <PackageReference Include="MimeKit" Version="4.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiWorkflows" />
+  </ItemGroup>
+
+</Project>

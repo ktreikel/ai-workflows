@@ -10,4 +10,8 @@
     <ProjectReference Include="..\EmailTriage\EmailTriage.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="AiWorkflows" />
+  </ItemGroup>
+
 </Project>

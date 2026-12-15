@@ -1,9 +1,13 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AiWorkflows.Core/AiWorkflows.Core.csproj" />
     <Project Path="src/EmailTriage/EmailTriage.csproj" />
     <Project Path="src/EmailTriage.Cli/EmailTriage.Cli.csproj" />
+    <Project Path="src/InvoiceCollector/InvoiceCollector.csproj" />
+    <Project Path="src/InvoiceCollector.Cli/InvoiceCollector.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EmailTriage.Tests/EmailTriage.Tests.csproj" />
+    <Project Path="tests/InvoiceCollector.Tests/InvoiceCollector.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,13 +1,16 @@
 # AI-töövood .NET-iga
 
 Õppeprojekt: päris AI-automatsioonide ehitamine C#-is ja Claude API-ga, etapp-etapilt.
-Esimene töövoog on **e-kirjade triaaž**: kiri postkastist → AI liigitab ja tuvastab andmed →
-kanne → teavitus. Iga etapp lisab ühe tootmises vajaliku oskuse.
+
+| Töövoog | Mida teeb |
+|---|---|
+| **EmailTriage** | liigitab e-kirja (kategooria, prioriteet, andmed) |
+| **InvoiceCollector** | kogub Gmailist eelmise kuu ostuarved ja teeb raamatupidajale mustandi koos arvete ja kokkuvõttega |
 
 | Etapp | Teema | Mida õpid |
 |---|---|---|
-| **1** | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik ja kulu |
-| 2 | Päris postkast | IMAP (MailKit), taustateenus, idempotentsus, korduskatsed |
+| **1** | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik, kulu, prompt caching |
+| **2** | [Arved Gmailist raamatupidajale](docs/02-arved-gmailist.md) | PDF-id Claude'iga, mudel tuvastab ja kood otsustab, Gmail API (OAuth), duplikaadid, inimene kinnitab |
 | 3 | Salvestus ja olek | EF Core, töövoo olekud, auditlogi |
 | 4 | Tegevused ja tööriistad | tool use, CRM-kanne, vastuse mustand, inimkinnitus |
 | 5 | Tootmisse | Docker, Kubernetes, logid ja kulud, eval CI-s |
@@ -54,6 +57,14 @@ dotnet run --project src/EmailTriage.Cli -- eval --no-cache
 ## Ülesehitus
 
 ```
+src/AiWorkflows.Core/        ühine: tokenite arvestus ja hinnad
+src/InvoiceCollector/        arvete koguja (2. etapp)
+  InvoiceExtraction.cs       skeem: mida mudel PDF-ist loeb                 ← 🧩
+  InvoicePrompt.cs           prompt                                         ← 🧩
+  InvoiceFilter.cs           ärireeglid koodis: meie? see kuu? kuludokument? ← 🧩
+  Gmail/GmailClient.cs       PDF-manuste otsing ja mustandi loomine
+src/InvoiceCollector.Cli/    käsurida: extract, eval, collect
+evals/invoices/              10 näidisdokumenti (PDF) + oodatud väärtused
 src/EmailTriage/             töövoo tuum (ei sõltu konsoolist)
   TriageResult.cs            skeem, mille mudel täidab
   TriagePrompt.cs            süsteemiprompt + kirja vormistamine   ← 🧩 sinu töö

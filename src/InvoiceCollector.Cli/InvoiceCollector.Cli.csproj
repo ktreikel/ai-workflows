@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>arved</AssemblyName>
+    <RootNamespace>InvoiceCollector.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InvoiceCollector\InvoiceCollector.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiWorkflows" />
+  </ItemGroup>
+
+</Project>

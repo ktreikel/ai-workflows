@@ -10,3 +10,7 @@ evals/results/
 # saladused – API võtit ei panda kunagi reposse
 .env
 appsettings.*.local.json
+# arvete koguja: seaded, Google'i saladused ja väljund
+invoice-collector.json
+secrets/
+out/

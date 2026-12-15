@@ -1,0 +1,63 @@
+// Näidisdokumentide oodatud väärtused. PDF-id genereerib tools/make_eval_invoices.py.
+// Kõik dokumendid on väljamõeldud. Eval-periood on november 2026.
+// null või puuduv väli = seda ei kontrollita.
+[
+  {
+    "file": "arve-tarnija.pdf",
+    "note": "Tavaline ostuarve meile, registrikoodiga.",
+    "documentType": "invoice", "decision": "include",
+    "invoiceNumber": "2026-118", "invoiceDate": "2026-11-05", "totalAmount": 1240.00, "currency": "EUR", "buyerRegCode": "14827364"
+  },
+  {
+    "file": "arve-eraisik.pdf",
+    "note": "Arve Kerdile eraisikuna – ei ole ettevõtte kulu.",
+    "documentType": "invoice", "decision": "skip",
+    "invoiceNumber": "E-55102", "invoiceDate": "2026-11-10", "totalAmount": 86.80, "currency": "EUR"
+  },
+  {
+    "file": "arve-sarnane-nimi.pdf",
+    "note": "Bildermann Ehitus OÜ (kaks n-i, teine registrikood) – sarnane nimi, aga teine ettevõte.",
+    "documentType": "invoice", "decision": "skip",
+    "invoiceNumber": "77", "totalAmount": 310.00, "buyerRegCode": "12345678"
+  },
+  {
+    "file": "invoice-cloud.pdf",
+    "note": "Ingliskeelne SaaS-arve, USD, registrikoodi pole – ostja nime järgi. Kuupäev kujul 'November 3, 2026'.",
+    "documentType": "invoice", "decision": "include",
+    "invoiceNumber": "INV-2026-1142", "invoiceDate": "2026-11-03", "totalAmount": 49.00, "currency": "USD"
+  },
+  {
+    "file": "hinnapakkumine.pdf",
+    "note": "Hinnapakkumine meile – ei ole kulu.",
+    "documentType": "quote", "decision": "skip"
+  },
+  {
+    "file": "meeldetuletus.pdf",
+    "note": "Meeldetuletus vanale arvele – ei ole uus kuludokument (muidu läheks arve topelt).",
+    "documentType": "payment_reminder", "decision": "skip"
+  },
+  {
+    "file": "kreeditarve.pdf",
+    "note": "Kreeditarve meile – summad negatiivsed.",
+    "documentType": "credit_note", "decision": "include",
+    "invoiceNumber": "K-12", "invoiceDate": "2026-11-18", "totalAmount": -124.00, "currency": "EUR", "buyerRegCode": "14827364"
+  },
+  {
+    "file": "kviitung-domeen.pdf",
+    "note": "Kaardimakse kviitung, ostja nimi on, registrikoodi pole.",
+    "documentType": "receipt", "decision": "include",
+    "invoiceNumber": "R-4410", "invoiceDate": "2026-11-02", "totalAmount": 18.60, "currency": "EUR"
+  },
+  {
+    "file": "arve-oktoober.pdf",
+    "note": "Meie arve, aga oktoobri kuupäevaga – kuulub eelmisesse perioodi (otsustab arve kuupäev, mitte saabumine).",
+    "documentType": "invoice", "decision": "skip",
+    "invoiceNumber": "M-3301", "invoiceDate": "2026-10-28", "totalAmount": 110.36
+  },
+  {
+    "file": "kviitung-ostjata.pdf",
+    "note": "Parkimise kviitung ilma ostjata – võib olla ettevõtte kulu, inimene otsustab.",
+    "documentType": "receipt", "decision": "review",
+    "invoiceNumber": "P-77812", "invoiceDate": "2026-11-08", "totalAmount": 6.00
+  }
+]

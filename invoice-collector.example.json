@@ -1,0 +1,12 @@
+{
+  // Kopeeri see fail nimega invoice-collector.json (see on .gitignore'is) ja täida.
+  "accountantEmail": "raamatupidaja@naide.ee",
+  "company": {
+    "name": "Bilderman grupp OÜ",
+    "regCode": "14827364"
+  },
+  // Google Cloud Console'ist alla laaditud OAuth kliendi fail (Desktop app). Vt docs/02.
+  "googleClientSecrets": "secrets/google-client.json",
+  // Siia salvestatakse sisselogimise token. Sama tundlik kui parool.
+  "googleTokenDirectory": "secrets/google-token"
+}

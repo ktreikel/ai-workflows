@@ -5,8 +5,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AiWorkflows.Core\AiWorkflows.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Ametlik Anthropicu C# SDK: https://github.com/anthropics/anthropic-sdk-csharp -->
     <PackageReference Include="Anthropic" Version="13.21.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AiWorkflows" />
   </ItemGroup>
 
 </Project>
