@@ -105,7 +105,27 @@ Mõlemad vead ei maksa sama palju. Hinnapäringu sattumine spämmi on kallim kui
 
 - Ära muuda oodatud vastust selleks, et eval läbi läheks. Muuda prompti. (Välja arvatud siis, kui oodatud vastus oli tõesti vale. Siis paranda andmestikku **ja kirjuta reeglisse**, miks.)
 - Iga kord, kui päris elus midagi valesti läheb, lisa see kiri andmestikku.
-- Mudelid ei ole deterministlikud. Jooksuta evali 2–3 korda, enne kui teed järelduse ühe protsendi muutuse põhjal.
+- Mudelid ei ole deterministlikud. Kasuta `--repeat 3`, enne kui teed järelduse ühe protsendi muutuse põhjal.
+
+### Miks sama prompt annab erinevaid vastuseid?
+
+Mudel ei ole deterministlik. Sama sisend võib anda erineva vastuse ja „temperatuuri nulli“
+siin seada ei saa: Claude Haiku 5.5 juhend ütleb, et `temperature`, `top_p` ja `top_k` tuleb jätta määramata.
+Järjepidevus tuleb disainist:
+
+1. **Mõõda.** `eval --repeat 3` jooksutab andmestikku kolm korda ja näitab, millised kirjad said
+   erinevatel jooksudel erineva vastuse. Ebastabiilne kiri = reegel, mis seda juhtumit ei otsusta,
+   ja mudel arvab. Võrdle põhjendusi: need näitavad, milline kaalutlus kõigub.
+2. **Tee reeglid otsustavaks.** „Arve on tavaliselt normal“ jätab ruumi. Parem on otsustusjärjekord
+   („kontrolli esmalt spämmi tunnuseid, siis…“) ja selge viik („kui kahtled X ja Y vahel, vali X“).
+3. **Lase mudelil fakte tuvastada ja koodil otsustada.** Kuupäevade arvutus, summad ja läved on koodi töö.
+   Näiteks: mudel tuvastab `DueDate`, C# arvutab, kas see on ≤ 3 päeva. Kood on alati järjepidev.
+4. **Näited piirjuhtumitest.** 2–3 lühikest näidet (`<examples>`) aitavad rohkem kui pikk selgitus.
+   Kasuta oma näiteid, mitte eval-kirju.
+5. **Proovi `--effort`.** Rohkem mõtlemist võib piirjuhtumeid stabiliseerida. Mõõda, ära oleta.
+
+**Idempotentsus** on eraldi mõiste (2. etapp): sama kirja kahekordne töötlemine ei tohi teha kahte
+CRM-kannet. See lahendatakse koodis: kirja `Message-Id` salvestatakse ja juba töödeldud kirja ei liigitata uuesti.
 
 ---
 
@@ -146,7 +166,7 @@ Fail: `src/EmailTriage/TriagePrompt.cs`, konstant `SystemPrompt`.
 1. Jooksuta eval praeguse lihtsa promptiga ja **pane tulemus kirja** (see on sinu baastase).
 2. Loe vigade põhjendusi.
 3. Kirjuta prompt, mis kirjeldab ülaltoodud postkasti reegleid ja kaitseb prompt injection'i eest.
-4. Eesmärk: **kategooria ≥ 90%, prioriteet ≥ 80%**, kolmel järjestikusel jooksul.
+4. Eesmärk: **kategooria ≥ 90%, prioriteet ≥ 80%** käsuga `eval --repeat 3` (kõigil kolmel jooksul).
 
 Vihjed:
 - Struktuur aitab: `<context>`, `<categories>`, `<priority_rules>`, `<rules>` XML-plokid.
