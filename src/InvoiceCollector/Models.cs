@@ -1,6 +1,10 @@
 namespace InvoiceCollector;
 
 /// <summary>Meie ettevõte – selle järgi otsustab kood, kas arve on meile.</summary>
+/// <remarks>
+/// <see cref="Bilderman"/> on autori ettevõte ja eval-dokumentide (evals/invoices) „meie“.
+/// Oma ettevõtte jaoks pane nimi ja registrikood faili invoice-collector.json (vt README).
+/// </remarks>
 public sealed record CompanyIdentity(string Name, string RegCode, string? VatNumber = null)
 {
     public static CompanyIdentity Bilderman { get; } = new("Bilderman grupp OÜ", "14827364");

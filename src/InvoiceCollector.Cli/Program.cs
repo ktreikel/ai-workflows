@@ -47,7 +47,7 @@ try
 {
     return command switch
     {
-        "extract" => await ExtractAsync(extractor, options),
+        "extract" => await ExtractAsync(extractor, options, root),
         "eval" => await EvalAsync(extractor, extractorOptions, options, root),
         _ => await CollectAsync(extractor, extractorOptions, options, root),
     };
@@ -66,7 +66,7 @@ catch (Google.GoogleApiException ex)
 
 // ── extract: üks PDF ────────────────────────────────────────────────────────
 
-static async Task<int> ExtractAsync(IInvoiceExtractor extractor, Dictionary<string, string?> options)
+static async Task<int> ExtractAsync(IInvoiceExtractor extractor, Dictionary<string, string?> options, string root)
 {
     var path = options.GetValueOrDefault("_");
     if (path is null || !File.Exists(path))
@@ -80,8 +80,16 @@ static async Task<int> ExtractAsync(IInvoiceExtractor extractor, Dictionary<stri
 
     Console.WriteLine(JsonSerializer.Serialize(outcome.Data, Json));
     Console.WriteLine();
-    Console.WriteLine($"Ostja vastavus ({CompanyIdentity.Bilderman.Name}): {InvoiceFilter.MatchBuyer(outcome.Data, CompanyIdentity.Bilderman)}");
-    var direction = InvoiceFilter.MatchSeller(outcome.Data, CompanyIdentity.Bilderman) is InvoiceFilter.PartyMatch.ByRegCode or InvoiceFilter.PartyMatch.ByName
+    // Sinu ettevõte seadete failist; kui seda pole, siis näidisettevõte (sama, mille kohta on eval-dokumendid).
+    var configPath = Path.Combine(root, "invoice-collector.json");
+    var company = CompanyIdentity.Bilderman;
+    if (File.Exists(configPath))
+    {
+        var c = CollectorConfig.Load(configPath).Company;
+        company = new CompanyIdentity(c.Name, c.RegCode);
+    }
+    Console.WriteLine($"Ostja vastavus ({company.Name}): {InvoiceFilter.MatchBuyer(outcome.Data, company)}");
+    var direction = InvoiceFilter.MatchSeller(outcome.Data, company) is InvoiceFilter.PartyMatch.ByRegCode or InvoiceFilter.PartyMatch.ByName
         ? InvoiceDirection.Sale : InvoiceDirection.Purchase;
     var vat = VatClassifier.Classify(outcome.Data, direction);
     Console.WriteLine($"Liik: {(direction == InvoiceDirection.Sale ? "müügiarve" : "ostuarve")}");

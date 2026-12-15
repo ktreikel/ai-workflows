@@ -38,7 +38,7 @@ public class InvoiceFilterTests
 
     [Fact]
     public void Private_person_invoice_is_skipped() =>
-        Assert.Equal(Decision.Skip, Decide(Invoice(buyerName: "Kert Treikelder", buyerRegCode: null)).Decision);
+        Assert.Equal(Decision.Skip, Decide(Invoice(buyerName: "Mari Maasikas", buyerRegCode: null)).Decision);
 
     [Theory]
     [InlineData(DocumentType.Quote)]

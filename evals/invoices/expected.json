@@ -11,7 +11,7 @@
   },
   {
     "file": "arve-eraisik.pdf",
-    "note": "Arve Kerdile eraisikuna – ei ole ettevõtte kulu.",
+    "note": "Arve eraisikule (Mari Maasikas) – ei ole ettevõtte kulu.",
     "documentType": "invoice", "decision": "skip",
     "invoiceNumber": "E-55102", "invoiceDate": "2026-11-10", "totalAmount": 86.80, "currency": "EUR"
   },

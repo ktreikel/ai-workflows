@@ -106,7 +106,7 @@ public class CollectorServiceTests
         var extractor = new FakeExtractor(new()
         {
             ["meie.pdf"] = Invoice(),
-            ["eraisik.pdf"] = Invoice(buyerName: "Kert Treikelder", buyerRegCode: null, number: "E-1"),
+            ["eraisik.pdf"] = Invoice(buyerName: "Mari Maasikas", buyerRegCode: null, number: "E-1"),
             ["pakkumine.pdf"] = Invoice(type: DocumentType.Quote, number: "P-1"),
         });
         var service = new InvoiceCollectorService(mail, extractor, new CollectorOptions { Company = Us, AccountantEmail = "rp@naide.ee" });
@@ -146,7 +146,7 @@ public class CollectorServiceTests
     {
         var service = new InvoiceCollectorService(
             new FakeMailSource(Mail("eraisik.pdf")),
-            new FakeExtractor(new() { ["eraisik.pdf"] = Invoice(buyerName: "Kert Treikelder", buyerRegCode: null) }),
+            new FakeExtractor(new() { ["eraisik.pdf"] = Invoice(buyerName: "Mari Maasikas", buyerRegCode: null) }),
             new CollectorOptions { Company = Us, AccountantEmail = "rp@naide.ee" });
 
         var result = await service.CollectAsync(November, today: new DateOnly(2026, 12, 3));

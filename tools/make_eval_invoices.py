@@ -80,7 +80,7 @@ doc("arve-tarnija.pdf", "ARVE", SELLER, ["Ostja:"] + US,
     ["Palume tasuda arve numbri viitega."])
 
 doc("arve-eraisik.pdf", "ARVE", ["Elektrimüük Näide OÜ", "Reg. kood 10000002", "Narva mnt 7, Tallinn"],
-    ["Klient:", "Kert Treikelder", "Eraisik", "Lille 3-4, Tartu"],
+    ["Klient:", "Mari Maasikas", "Eraisik", "Näidise 5-1, Tartu"],
     [("Arve nr", "E-55102"), ("Kuupäev", "10.11.2026"), ("Maksetähtaeg", "24.11.2026")],
     [("Elekter, oktoober 2026", "350 kWh", "0,20", "70,00")],
     [("Kokku km-ta", "70,00"), ("Käibemaks 24%", "16,80"), ("Tasuda kokku", "86,80")])
