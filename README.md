@@ -3,33 +3,28 @@
 [![CI](https://github.com/ktreikel/bilderman-arved/actions/workflows/ci.yml/badge.svg)](https://github.com/ktreikel/bilderman-arved/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **EN:** A local, open-source bookkeeping assistant for Estonian micro-companies, built in C# (.NET 10).
-> It collects invoices from Gmail, Outlook or uploads; e-invoice XML is parsed by code, other PDFs are read by an LLM
-> (Claude, OpenAI or a self-hosted model), and plain, tested code decides purchase vs sale, VAT treatment and VAT month.
-> It matches bank statements (camt.053) to invoices, people and taxes, calculates payroll taxes and the monthly TSD,
-> shows a month-close checklist, and sends confirmed purchase invoices and bank rows to the state's free ledger
-> (RIK e-arveldaja). A person confirms every step. It ships with evals, 230+ tests and a downloadable app.
-> The docs are in Estonian because the domain (KMD, TSD, e-MTA) is Estonian.
+> **EN:** A local, open-source helper that does the monthly pre-work for Estonia's free state ledger
+> (RIK e-arveldaja). It collects invoices from Gmail, Outlook or uploads; e-invoice XML is parsed by code, other PDFs
+> are read by an LLM (Claude, OpenAI or a self-hosted model), and plain, tested code decides purchase vs sale,
+> VAT treatment and VAT month. It matches bank statements (camt.053) to invoices and people, flags missing invoices,
+> and sends confirmed purchase invoices (with the PDF) and bank rows to e-arveldaja. Bookkeeping and tax returns stay
+> in e-arveldaja and e-MTA. A person confirms every step. The docs are in Estonian.
 
-Eesmärk: mikro- ja väikeettevõtja teeb kuu raamatupidamise ise ära, ilma raamatupidamisteenust sisse ostmata.
-Programm teeb tüütu töö (arved kokku, pangaread selgeks, maksud välja), inimene ainult kontrollib.
-Pearaamat ja majandusaasta aruanne jäävad RIK-i tasuta e-arveldajasse, deklaratsioonid e-MTA-sse.
+**Arved teeb e-arveldaja jaoks kuu eeltöö ära.** Raamatupidamine (pearaamat, KMD, majandusaasta aruanne) käib
+RIK-i tasuta e-arveldajas. Programm teeb selle, mis jääb sinna jõudmiseks käsitsi:
 
-Projekti ehitas [Bilderman](https://bilderman.eu). Kood on avatud, et seda saaks kontrollida, kasutada ja edasi arendada.
-Reeglid, mille järgi programm raamatupidamist teeb, on kirjas failis
+- korjab kuu arved postist (Gmail, Outlook) ja failidest kokku ning loeb need sisse;
+- määrab iga arve käibemaksu käsitluse ja KMD kuu, jagab mitme määraga arved ridadeks, leiab topeltarved;
+- seob pangaväljavõtte read arvete ja inimestega ning näitab, millise makse arve on puudu;
+- saadab kinnitatud ostuarved koos PDF-iga ja pangaread e-arveldajasse.
+
+Deklaratsioone programm ei koosta: KMD esitad e-arveldajast, palga TSD tekib LHV palgamaksega või e-MTA-s.
+Projekti ehitas [Bilderman](https://bilderman.eu). Reeglid, mille järgi programm töötab:
 **[docs/raamatupidamise-reeglid.md](docs/raamatupidamise-reeglid.md)**.
 
-## Mida see teeb
-
-| Töövoog | Mida teeb |
-|---|---|
-| **InvoiceCollector** (käsurida) | otsib Gmailist kuu ostu- ja müügiarved, Claude loeb PDF-id, kood otsustab, raamatupidajale tehakse **Gmaili mustand** koos arvete, kokkuvõtte ja käibemaksu CSV-ga |
-| **InvoiceApp** (allalaaditav programm „Arved“) | arved postist või failist, pangaväljavõte, palk ja TSD, kuu sulgemise kontroll, saatmine e-arveldajasse |
-
 ```
-PDF ─► Claude loeb FAKTE ─► KOOD otsustab ─────────────► inimene kinnitab ─► kokkuvõte / CSV / mustand
-       (struktureeritud      ost või müük? meie arve?
-        väljund, skeem)      see kuu? käibemaksu käsitlus?
+post / failid ─► arve loetakse ─► KOOD otsustab ─► inimene kinnitab ─► e-arveldaja
+pangaväljavõte ─► read seotakse ─► puuduvad arved ─┘                    (KMD, pearaamat)
 ```
 
 **AI ainult siis, kui vaja:** e-arve (XML: UBL/Peppol, CII/Factur-X, Eesti e-arve, ka PDF-i sisse peidetud XML)
@@ -55,29 +50,22 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
 4. **Seaded → mudel ja API võti.** Vaikimisi kasutatakse Claude'i: loo võti lehel [platform.claude.com](https://platform.claude.com) (API Keys)
    ja pane seal ka kulupiirang. Ühe arve lugemine maksab alla 0,1 sendi. Võid valida ka OpenAI või oma serveri.
    Nupp **Proovi näidisarvega** näitab kohe, kas valitud mudel töötab.
-5. Lohista PDF-arved aknasse, vaata üle ja kinnita. Kuu vaates on käibemaksu hinnang ja CSV raamatupidajale.
-6. Soovi korral **Too postist** (Gmail või Outlook / Microsoft 365): vali ajavahemik ja märksõnad
-   (nt arve, invoice, `from:elektrum.ee`). Ühekordselt on vaja luua oma Google'i võtmefail või Microsofti
-   rakenduse registreering. Rakendus juhendab samm-sammult.
-7. Kuu vaates **Saada raamatupidajale**: rakendus teeb kirja (arved, kokkuvõte, CSV) **mustandina** Gmaili
-   või Outlooki või annab `.eml` faili, mis avaneb Outlookis/Windows Mailis saatmata kirjana. Saadad ise.
-
-8. **Pank:** lae internetipangast kuu väljavõte XML-ina (LHV: Konto väljavõte → vorming XML). Programm seob iga rea
+5. Lohista PDF-arved aknasse või **Too postist** (Gmail või Outlook / Microsoft 365): vali ajavahemik ja
+   märksõnad (nt arve, invoice, `from:elektrum.ee`). Postkasti ühendamiseks on üks kord vaja oma Google'i võtmefaili
+   või Microsofti rakenduse registreeringut, rakendus juhendab. Vaata arved üle ja kinnita.
+6. **Pank:** lae internetipangast kuu väljavõte XML-ina (LHV: Konto väljavõte → vorming XML). Programm seob iga rea
    arve, maksu, pangatasu või inimesega. Kindlad pakkumised kinnitad ühe klõpsuga, ülejäänud valid ise
-   (palk, dividend, kuluhüvitis, km-hüvitis, omaniku laen, isiklik ost). Puuduvat arvet saab pangarealt otsida postist.
-9. **Palk ja TSD:** lisa lehel *Inimesed* töötajad. Programm arvutab palgamaksud, dividendi ja erisoodustuste maksud,
-   kontrollib, et pangas makstud netopalk klapib, ja näitab täpselt, mida e-MTA-sse sisestada ja kui palju maksukontole kanda.
-10. **Kuu sulgemine:** kuu lehe ülaosas on kontrollnimekiri: väljavõte, selgitatud pangaread, kinnitatud arved, KMD, TSD,
-    tasumise summad ja tähtajad. Kui kõik on linnukesega, on kuu valmis.
-
-11. **e-arveldaja:** raamatupidamine (pearaamat, majandusaasta aruanne, KMD) käib RIK-i e-arveldajas. Lisa seadetes
-    e-arveldaja API võti; lehel *e-arveldaja* vali iga tarnija jaoks üks kord kulukonto ja saada kinnitatud
-    ostuarved (koos PDF-iga) ja pangaread. Mitme KM määraga arve jaga arve lehel ridadeks.
-    Proovimiseks on demokeskkond (ainult väljamõeldud näidisarvega – demo andmed on avalikud).
+   (palk, dividend, kuluhüvitis, omaniku laen, isiklik ost, intress, tagastus). Puuduvat arvet saab pangarealt otsida postist.
+   Lehel *Inimesed* lisa enda ja töötajate nimed ja pangakontod, et makseid saaks nendega siduda.
+7. **e-arveldaja:** lisa seadetes e-arveldaja API võti; lehel *e-arveldaja* vali iga tarnija jaoks üks kord kulukonto
+   ja saada kinnitatud ostuarved (koos PDF-iga) ja pangaread. Proovimiseks on demokeskkond (ainult väljamõeldud
+   näidisarvega – demo andmed on avalikud).
+8. **Kuu kontroll:** kuu lehe ülaosas on nimekiri: väljavõte, selgitatud pangaread, kinnitatud arved, käibemaksu
+   andmete hoiatused ja kas kõik on e-arveldajas. Kui kõik on linnukesega, esita KMD e-arveldajast.
 
 **Valuuta:** muus valuutas arve summad teisendatakse eurodeks **Euroopa Keskpanga (EKP)** kursiga arve kuupäeval
 (nädalavahetusel ja pühadel viimane avaldatud kurss). Kursid tulevad EKP avalikust andmeportaalist
-`data-api.ecb.europa.eu` ja jäävad andmebaasi alles. Algne summa ja kurss on näha CSV selgituses.
+`data-api.ecb.europa.eu` ja jäävad andmebaasi alles. Algne summa ja kurss on näha arve juures.
 
 Kõik andmed (andmebaas, PDF-id) jäävad **sinu arvutisse**: Windowsis `%LOCALAPPDATA%\Arved`, Macis
 `~/Library/Application Support/Arved`. Varunda seda kausta (algdokumente tuleb säilitada 7 aastat).
@@ -109,11 +97,11 @@ Uus versioon allalaadimiseks: `git tag v0.2.0 && git push origin v0.2.0`. Releas
 
 | Fail | Sisu |
 |---|---|
-| [Raamatupidamise reeglid](docs/raamatupidamise-reeglid.md) | kõik reeglid ühes kohas raamatupidajale ülevaatamiseks |
+| [Reeglid](docs/raamatupidamise-reeglid.md) | kõik reeglid ühes kohas ülevaatamiseks |
 | [Arved postist](docs/arved-postist.md) | Gmaili ühendus, PDF-ide lugemine, mudel tuvastab ja kood otsustab, duplikaadid |
-| [Käibemaks](docs/kaibemaks.md) | käibemaksu reeglid koodis, müügiarved, CSV raamatupidajale |
+| [Käibemaks](docs/kaibemaks.md) | käibemaksu käsitluse reeglid koodis |
 | [Rakendus](docs/rakendus.md) | Blazor, SQLite ja migratsioonid, krüpteeritud seaded, taustatöö, allalaaditav programm |
-| [Pank, palk ja TSD](docs/pank-ja-tsd.md) | camt.053, reeglid → ajalugu → AI → inimene, hoiatused, palgamaksud |
+| [Pank](docs/pank.md) | camt.053, reeglid → ajalugu → AI → inimene, hoiatused |
 | [e-arveldaja](docs/e-arveldaja.md) | RIK-i API allkiri, ostuarved, pangatehingud, demo ohutus |
 
 ## Ülesehitus
@@ -127,7 +115,7 @@ src/InvoiceCollector/        arvete tuum
   VatClassifier.cs           käibemaksu käsitlus (sisend-KM, pöördmaksustamine, müük…)
   TaxPoint.cs                KMD kuu: käibe kuupäev, hilja saabunud arve (KMS § 11, § 31)
   EInvoice/EInvoiceReader.cs e-arve XML (UBL, CII, Eesti e-arve) ilma AI-ta
-  Gmail/GmailClient.cs       PDF-manuste otsing ja mustandi loomine
+  Gmail/GmailClient.cs       PDF-manuste otsing (käsureal ka mustand)
   Outlook/OutlookClient.cs   sama Microsoft Graphiga (Outlook, Microsoft 365)
   Currency/EcbExchangeRates.cs  EKP euro kursid
   Bank/Camt053Reader.cs      pangaväljavõte (ISO 20022 camt.053)
@@ -146,8 +134,7 @@ tests/                       ühiktestid (ilma API-ta)
 
 - Saladused (API võti, Google'i OAuth fail ja token, `invoice-collector.json`) on ainult sinu arvutis
   ja `.gitignore`'is. Ära commit'i neid.
-- Postkasti õigused on minimaalsed: Gmailis lugemine ja mustandi loomine (`gmail.readonly`, `gmail.compose`),
-  Outlookis `Mail.ReadWrite` (Graphis ei saa mustandit teha ainult lugemisõigusega). Programm **ei saada** ise midagi.
+- Rakendusel on postkastis ainult lugemisõigus (`gmail.readonly`, Outlookis `Mail.Read`). Programm ei koosta ega saada kirju.
 - Arvete PDF-id lähevad lugemiseks valitud AI teenusesse (Claude, OpenAI või oma server). PDF võib sisaldada
   isikuandmeid; kui kasutad seda klientide andmetega, arvesta andmekaitsega (GDPR). Täpsemalt: [SECURITY.md](SECURITY.md).
 - RIK-i e-arveldaja demokeskkonda päris andmeid ei saadeta (demo andmed on kõigile nähtavad).
@@ -155,7 +142,7 @@ tests/                       ühiktestid (ilma API-ta)
 
 ## Lahtiütlus
 
-Programm ei ole maksu- ega raamatupidamisnõustamine. Käibemaksu, TSD ja kannete reeglid on kirjas failis
+Programm ei ole maksu- ega raamatupidamisnõustamine. Käibemaksu ja kannete reeglid on kirjas failis
 [docs/raamatupidamise-reeglid.md](docs/raamatupidamise-reeglid.md) koos teadaolevate piirangutega
 (nt kreeditarved, sõiduauto 50% KM, riigipühad). Deklaratsioonide õigsuse eest vastutab ettevõte:
 kontrolli tulemusi enne esitamist ja küsi kahtluse korral raamatupidajalt.

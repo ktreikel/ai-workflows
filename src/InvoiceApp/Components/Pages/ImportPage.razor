@@ -42,7 +42,7 @@ else if (mailbox == Mailbox.Outlook && org.MicrosoftAccountEmail is null)
                 <li>Ava <a href="https://entra.microsoft.com" target="_blank" rel="noopener">entra.microsoft.com</a>, vali <b>App registrations</b> ja seejärel <b>New registration</b>. Nimeks võid panna näiteks „Arved“.</li>
                 <li>Vali <b>Supported account types</b> alt: <b>Accounts in any organizational directory and personal Microsoft accounts</b>. Redirect URI jäta tühjaks.</li>
                 <li>Ava <b>Authentication</b> ja lülita sisse <b>Allow public client flows</b> (Yes).</li>
-                <li>Ava <b>API permissions</b>, vali <b>Microsoft Graph</b> ja <b>Delegated</b> ning lisa õigused <b>Mail.ReadWrite</b>, <b>User.Read</b> ja <b>offline_access</b>.</li>
+                <li>Ava <b>API permissions</b>, vali <b>Microsoft Graph</b> ja <b>Delegated</b> ning lisa õigused <b>Mail.Read</b>, <b>User.Read</b> ja <b>offline_access</b>.</li>
                 <li>Kopeeri lehelt <b>Overview</b> väärtus <b>Application (client) ID</b> siia:</li>
             </ol>
             <form class="inline-form" @onsubmit="SaveClientIdAsync">
@@ -52,7 +52,7 @@ else if (mailbox == Mailbox.Outlook && org.MicrosoftAccountEmail is null)
         }
         else if (deviceCode is null)
         {
-            <p>Logi Microsofti kontoga sisse ja luba programmil kirju lugeda ning mustandeid luua. Programm ise kirju ei saada.</p>
+            <p>Logi Microsofti kontoga sisse ja luba programmil kirju lugeda. Programm ise kirju ei saada.</p>
             <div class="actions">
                 <button type="button" class="btn primary" @onclick="StartOutlookAsync" disabled="@busy">Ühenda Outlook</button>
                 @if (orgClientId is not null)
@@ -93,7 +93,7 @@ else if (mailbox == Mailbox.Gmail && org.GoogleAccountEmail is null)
 {
     <section class="sheet">
         <h2>Ühenda oma Gmail</h2>
-        <p>Võtmefail on olemas. Logi nüüd Google'isse sisse ja luba programmil kirju lugeda ning mustandeid luua. Programm ise kirju ei saada.</p>
+        <p>Võtmefail on olemas. Logi nüüd Google'isse sisse ja luba programmil kirju lugeda. Programm ise kirju ei saada.</p>
         <p class="muted small">Google näitab hoiatust „Google hasn't verified this app“. See on ootuspärane, sest tegemist on sinu enda rakendusega. Vali <b>Continue</b>.</p>
         <div class="actions">
             @* Täielik lehe laadimine: /google/connect on serveri otspunkt, mis suunab Google'isse *@

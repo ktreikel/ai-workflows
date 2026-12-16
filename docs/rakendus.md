@@ -11,7 +11,7 @@ Brauser (Blazor Server)
    │                        └─► ExtractionQueue ──► ExtractionWorker (taustal, 2 korraga)
    │                                                   └─► Claude loeb → InvoiceFilter: ost/müük/kõrvale
    │  vaata üle, paranda, kinnita
-   └─ kuu vaade: KMD hinnang + CSV
+   └─ kuu vaade: kontroll + saatmine e-arveldajasse
 ```
 
 ## Käivitamine
@@ -107,7 +107,7 @@ ja inimene kinnitab niikuinii iga arve.
 | `Services/OrganizationSettings.cs` | ettevõtte andmed, krüpteeritud API võti, iga ettevõte oma võtmega |
 | `Services/DocumentService.cs` | üleslaadimine, duplikaadid, parandamine, kinnitamine. **Iga päring filtreerib OrganizationId järgi** |
 | `Services/ExtractionQueue.cs` | taustatöö: üleslaadimine vastab kohe, Claude loeb taustal |
-| `Services/MonthReport.cs` | KMD hinnang: müügi KM + pöörd-KM − sisend-KM, ainult kinnitatud arvetest |
+| `Services/MonthReport.cs` | kuu arvete seis: kinnitamata, topelt, valuutakursita, KM tähelepanu |
 | `Services/OrganizationClaims.cs` | organisatsioon tuleb sisselogimise küpsisest, mitte URL-ist |
 | `Components/Pages/*.razor` | lehed: ülevaade, kuu, dokument, seaded |
 
@@ -131,10 +131,9 @@ ja inimene kinnitab niikuinii iga arve.
 | Mitu kasutajat firmas | liikmesus + rollid (omanik, raamatupidaja) |
 | Andmekaitse (GDPR) | privaatsustingimused, andmetöötluse leping (DPA), andmete kustutamine soovi korral, Anthropic alamtöötlejana |
 | Majutus | server, PostgreSQL (EF Core'iga vahetatav), failid objektisalvestuses, varukoopiad |
-| KMD fail | XML e-MTA jaoks (ootab Maksuameti skeemifaile), aprillist 2027 XBRL GL |
 | Valuutakurss | EKP kurss USD-arvetele |
 
-## Valuuta, Outlook ja kiri raamatupidajale
+## Valuuta ja Outlook
 
 **Kurss.** Käibemaksuseaduse järgi teisendatakse välisvaluuta eurodeks Euroopa Keskpanga kursiga, mis kehtib
 KMS § 11 järgi määratud päeval (maksukohustuse tekkimise päev). Rakendus võtab arve kuupäeva ja küsib EKP andmeportaalist:
@@ -157,8 +156,5 @@ Vaja on oma rakenduse registreeringut Entra ID-s:
 3. **Authentication → Allow public client flows → Yes**.
 4. Kopeeri **Application (client) ID** rakenduse lehele *Too postist → Outlook*.
 
-Õigused (`offline_access User.Read Mail.ReadWrite`) küsitakse sisselogimisel. Otsing on KQL `$search`,
+Õigused (`offline_access User.Read Mail.Read`, ainult lugemine) küsitakse sisselogimisel. Otsing on KQL `$search`,
 kuupäevad kontrollitakse lisaks Tallinna aja järgi koodis.
-
-**Kiri raamatupidajale.** Sama `DraftComposer`, mis käsureal. Gmailis tehakse mustand (`gmail.compose`; vana ühendus
-tuleb uuesti luua), Outlookis `POST /me/messages` MIME-ga, muidu `.eml` päisega `X-Unsent: 1`. Programm ei saada kunagi ise.

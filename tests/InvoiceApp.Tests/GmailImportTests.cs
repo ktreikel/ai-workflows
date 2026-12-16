@@ -68,7 +68,7 @@ public class GoogleConnectionTests
         var url = await google.CreateAuthorizationUrlAsync(Bilderman.Id, "http://127.0.0.1:5180/google/callback", "abc123");
 
         Assert.Contains("gmail.readonly", Uri.UnescapeDataString(url));
-        Assert.Contains("gmail.compose", Uri.UnescapeDataString(url));          // mustand raamatupidajale
+        Assert.DoesNotContain("gmail.compose", Uri.UnescapeDataString(url));     // ainult lugemine
         Assert.DoesNotContain("https://mail.google.com/", Uri.UnescapeDataString(url));   // täisõigust (kustutamine) ei küsita
         Assert.Contains("state=abc123", url);
         Assert.Contains("access_type=offline", url);

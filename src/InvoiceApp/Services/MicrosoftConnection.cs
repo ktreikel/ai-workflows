@@ -19,7 +19,7 @@ public sealed class MicrosoftConnection(
     IDbContextFactory<AppDbContext> dbFactory, IDataProtectionProvider protection, IHttpClientFactory httpClients, IConfiguration config, TimeProvider clock)
 {
     public const string HttpClientName = "microsoft";
-    public const string Scopes = "offline_access User.Read Mail.ReadWrite";
+    public const string Scopes = "offline_access User.Read Mail.Read";   // ainult lugemine
     const string Authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
 
     readonly IDataProtector _protector = protection.CreateProtector("Arved.Microsoft.v1");

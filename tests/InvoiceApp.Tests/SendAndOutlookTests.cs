@@ -52,7 +52,8 @@ public class MicrosoftConnectionTests
 
         var code = await ms.StartAsync(Bilderman.Id);
         Assert.Equal("ABCD-1234", code.UserCode);
-        Assert.Contains("Mail.ReadWrite", Uri.UnescapeDataString(fake.Forms[0]));
+        Assert.Contains("Mail.Read", Uri.UnescapeDataString(fake.Forms[0]));
+        Assert.DoesNotContain("Mail.ReadWrite", Uri.UnescapeDataString(fake.Forms[0]));
 
         Assert.False(await ms.PollAsync(Bilderman.Id, code));    // kasutaja pole veel sisestanud
         Assert.True(await ms.PollAsync(Bilderman.Id, code));
