@@ -313,10 +313,6 @@ namespace InvoiceApp.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("AccountantEmail")
-                        .HasMaxLength(320)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("AiBaseUrl")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -405,10 +401,6 @@ namespace InvoiceApp.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("TaxReferenceNumber")
-                        .HasMaxLength(30)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("VatNumber")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
@@ -416,46 +408,6 @@ namespace InvoiceApp.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Organizations");
-                });
-
-            modelBuilder.Entity("InvoiceApp.Data.PayrollEntry", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("Gross")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PaidPeriod")
-                        .IsRequired()
-                        .HasMaxLength(7)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("PersonId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("WorkPeriod")
-                        .IsRequired()
-                        .HasMaxLength(7)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OrganizationId", "PaidPeriod");
-
-                    b.HasIndex("PersonId", "PaidPeriod", "WorkPeriod")
-                        .IsUnique();
-
-                    b.ToTable("Payroll");
                 });
 
             modelBuilder.Entity("InvoiceApp.Data.Person", b =>
@@ -479,10 +431,6 @@ namespace InvoiceApp.Data.Migrations
                     b.Property<bool>("IsOwner")
                         .HasColumnType("INTEGER");
 
-                    b.Property<decimal?>("MonthlyGross")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -491,24 +439,8 @@ namespace InvoiceApp.Data.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("TEXT");
 
-                    b.Property<decimal>("PensionRate")
-                        .HasPrecision(5, 4)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PersonalCodeHint")
-                        .HasMaxLength(10)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PersonalCodeProtected")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
-
                     b.Property<bool>("SocialTaxMinimum")
                         .HasColumnType("INTEGER");
-
-                    b.Property<decimal>("TaxFreeIncome")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -551,50 +483,6 @@ namespace InvoiceApp.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("SupplierCosts");
-                });
-
-            modelBuilder.Entity("InvoiceApp.Data.Trip", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("Kilometres")
-                        .HasPrecision(10, 1)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("OdometerEnd")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("OdometerStart")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("PersonId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Purpose")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Route")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PersonId");
-
-                    b.HasIndex("OrganizationId", "Date");
-
-                    b.ToTable("Trips");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -875,21 +763,6 @@ namespace InvoiceApp.Data.Migrations
                     b.Navigation("Lines");
                 });
 
-            modelBuilder.Entity("InvoiceApp.Data.PayrollEntry", b =>
-                {
-                    b.HasOne("InvoiceApp.Data.Organization", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("InvoiceApp.Data.Person", null)
-                        .WithMany()
-                        .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("InvoiceApp.Data.Person", b =>
                 {
                     b.HasOne("InvoiceApp.Data.Organization", null)
@@ -904,21 +777,6 @@ namespace InvoiceApp.Data.Migrations
                     b.HasOne("InvoiceApp.Data.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("InvoiceApp.Data.Trip", b =>
-                {
-                    b.HasOne("InvoiceApp.Data.Organization", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("InvoiceApp.Data.Person", null)
-                        .WithMany()
-                        .HasForeignKey("PersonId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
