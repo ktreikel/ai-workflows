@@ -116,6 +116,12 @@ public sealed class EArveldajaClient
 
     public Task<List<EBankAccount>> GetBankAccountsAsync(CancellationToken ct = default) => SendAsync<List<EBankAccount>>(HttpMethod.Get, "bank_accounts", null, ct);
 
+    /// <summary>Ostuarve tarnija (kliendi) id – pangatehingul peab sama tarnija olema, muidu e-arveldaja ei kinnita.</summary>
+    public async Task<int?> GetPurchaseInvoiceClientIdAsync(int id, CancellationToken ct = default) =>
+        (await SendAsync<InvoiceHead>(HttpMethod.Get, $"purchase_invoices/{id}", null, ct)).ClientsId;
+
+    sealed record InvoiceHead([property: JsonPropertyName("clients_id")] int? ClientsId);
+
     public async Task<List<EClient>> GetClientsAsync(CancellationToken ct = default)
     {
         var all = new List<EClient>();

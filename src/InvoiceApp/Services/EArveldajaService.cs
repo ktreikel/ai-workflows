@@ -326,8 +326,13 @@ public sealed class EArveldajaService(
             }
             try
             {
+                // Arvega sidumisel peab tehingul olema sama tarnija/ostja, mis arvel ("buyer or supplier is missing").
+                int? clientId = distribution.RelatedTable == "purchase_invoices"
+                    ? await client.GetPurchaseInvoiceClientIdAsync(distribution.RelatedId, ct)
+                    : null;
                 tx.EArveldajaId = await client.CreateTransactionAsync(new JsonObject
                 {
+                    ["clients_id"] = clientId,
                     ["accounts_dimensions_id"] = bank!.AccountsDimensionsId,
                     ["type"] = tx.Amount > 0 ? "D" : "C",      // D = laekumine, C = väljaminek (e-arveldaja)
                     ["amount"] = Math.Abs(tx.Amount),
@@ -410,6 +415,7 @@ public sealed class EArveldajaService(
 
             var txId = await client.CreateTransactionAsync(new JsonObject
             {
+                ["clients_id"] = supplierId,
                 ["accounts_dimensions_id"] = bank.AccountsDimensionsId,
                 ["type"] = "C",
                 ["amount"] = DemoSample.Net + vat,

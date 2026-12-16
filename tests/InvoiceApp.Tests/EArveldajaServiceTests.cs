@@ -34,6 +34,7 @@ sealed class FakeEArveldaja : HttpMessageHandler
             ("GET", "accounts") => """[{"id":1516,"name_est":"Maksu- ja Tolliameti ettemaksukonto","is_valid":true},{"id":2110,"name_est":"Võlad omanikule","is_valid":true},{"id":5000,"name_est":"Mitmesugused tegevuskulud","is_valid":true}]""",
             ("GET", "purchase_articles") => """[{"id":7,"name_est":"Kontoritarbed","accounts_id":5000,"level":2},{"id":8,"name_est":"Pealkiri","accounts_id":null,"level":1}]""",
             ("GET", "bank_accounts") => """[{"id":1,"account_name_est":"LHV","account_no":"EE387700771000000001","iban_code":"EE387700771000000001","accounts_dimensions_id":55}]""",
+            ("GET", var p) when p.StartsWith("purchase_invoices/") => """{"id":100,"clients_id":9}""",
             ("POST", _) => $$"""{"code":0,"created_object_id":{{_next++}}}""",
             ("PATCH", var p) when p.EndsWith("/register") && RejectRegister => """{"code":2,"messages":["Periood on suletud"]}""",
             _ => """{"code":0}""",
@@ -125,6 +126,7 @@ public class EArveldajaServiceTests
         var pdf = Convert.FromBase64String((string)fake.Calls.Single(c => c.Method == "PUT").Body!["contents"]!);
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
         Assert.Contains(fake.Calls, c => c.Method == "PATCH" && c.Path.StartsWith("transactions/"));
+        Assert.NotNull(fake.Calls.Single(c => c is { Method: "POST", Path: "transactions" }).Body!["clients_id"]);
     }
 
     sealed class AlwaysUnauthorized : HttpMessageHandler
@@ -207,6 +209,8 @@ public class EArveldajaServiceTests
         Assert.Equal((2, 0), (result.Sent, result.Failed));
         var created = fake.Calls.Where(c => c is { Method: "POST", Path: "transactions" }).Select(c => c.Body!).ToList();
         Assert.All(created, t => Assert.Equal(("C", 55), ((string?)t["type"], (int)t["accounts_dimensions_id"]!)));
+        Assert.Contains(created, t => (int?)t["clients_id"] == 9);                     // arvega seotud makse: arve tarnija
+        Assert.Contains(created, t => t["clients_id"] is null);                         // maksumakse kontole: tarnijat pole
         var registers = fake.Calls.Where(c => c.Method == "PATCH" && c.Path.StartsWith("transactions/")).Select(c => c.Body!.AsArray()[0]!).ToList();
         Assert.Contains(registers, r => (string?)r["related_table"] == "purchase_invoices");
         Assert.Contains(registers, r => (string?)r["related_table"] == "accounts" && (int)r["related_id"]! == 1516);
