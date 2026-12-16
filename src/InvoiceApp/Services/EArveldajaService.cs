@@ -287,6 +287,8 @@ public sealed class EArveldajaService(
 
         var country = PurchaseInvoiceMapper.Country3(doc.Data.SupplierCountry)
                       ?? throw new EArveldajaException($"Tarnija riigikoodi „{doc.Data.SupplierCountry}“ ei tunne – lisa tarnija e-arveldajas käsitsi.");
+        if (country == "EST" && code is null)
+            throw new EArveldajaException("Eesti tarnija registrikood puudub (e-arveldaja nõuab seda). Ava arve, lisa registrikood ja saada uuesti.");
         var id = await client.CreateSupplierAsync(Cut(name, 200), code, country, doc.Data.SupplierVatNumber, ct);
         suppliers.Add(new EClient(id, name, code, true, false));
         return id;
