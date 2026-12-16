@@ -71,6 +71,9 @@ public sealed class Organization
     /// <summary>Pangarea liik → e-arveldaja konto (JSON), nt {"TaxPayment":1516}.</summary>
     public string? EArveldajaKindAccountsJson { get; set; }
 
+    /// <summary>Pärast väljavõtte importi paku selgitamata ridadele kohe AI-ga liik.</summary>
+    public bool AutoAiBank { get; set; }
+
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
 }
 
@@ -248,6 +251,10 @@ public sealed class BankTransaction
     public string? ForPeriod { get; set; }
     /// <summary>Miks kood nii pakkus või inimese märkus.</summary>
     public string? Note { get; set; }
+    /// <summary>Kes pakkus: „reegel“, „ajalugu“, „AI“ (või null – inimene valis).</summary>
+    public string? SuggestedBy { get; set; }
+    /// <summary>Hoiatus, mis nõuab inimese pilku (topelt, tavatu summa, AI ebakindel…). Selline rida ei kinnitu koos teistega.</summary>
+    public string? Flag { get; set; }
     public bool Confirmed { get; set; }
     public DateTimeOffset ImportedAt { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -73,6 +73,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.ForPeriod).HasMaxLength(7);
             e.Property(x => x.Note).HasMaxLength(500);
             e.Property(x => x.EArveldajaError).HasMaxLength(500);
+            e.Property(x => x.SuggestedBy).HasMaxLength(10);
+            e.Property(x => x.Flag).HasMaxLength(300);
         });
 
         builder.Entity<SupplierCost>(e =>

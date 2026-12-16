@@ -112,6 +112,7 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
         tx.PersonId = NeedsPerson(kind) || kind == BankKind.ExpenseReimbursement ? personId : null;
         tx.ForPeriod = kind is BankKind.Salary or BankKind.Mileage ? forPeriod : null;
         tx.Note = string.IsNullOrWhiteSpace(note) ? tx.Note : note.Trim()[..Math.Min(note.Trim().Length, 500)];
+        tx.Flag = null;          // inimene vaatas üle ja otsustas
         tx.Confirmed = true;
         await db.SaveChangesAsync(ct);
     }
@@ -136,11 +137,7 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
             .Where(t => t.OrganizationId == organizationId && !t.Confirmed
                         && t.BookingDate >= period.From && t.BookingDate <= period.ToInclusive)
             .ToListAsync(ct);
-        var sure = rows.Where(t => t.Kind is BankKind.PurchaseInvoice or BankKind.SalesInvoice or BankKind.TaxPayment
-                                                or BankKind.BankFee or BankKind.OwnTransfer
-                                   && (t.Kind is not (BankKind.PurchaseInvoice or BankKind.SalesInvoice) || t.DocumentId is not null)
-                                   && !(t.Note?.Contains("vali õige", StringComparison.Ordinal) ?? false))
-            .ToList();
+        var sure = rows.Where(Confirmable).ToList();
         foreach (var t in sure)
             t.Confirmed = true;
         await db.SaveChangesAsync(ct);
@@ -217,18 +214,133 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
             r.DocumentId = null;
 
         var tracked = await db.BankTransactions.Where(t => rowIds.Contains(t.Id)).ToListAsync(ct);
+        var history = await HistoryAsync(db, organizationId, ct);
+        var monthFrom = new DateOnly(tracked.Min(t => t.BookingDate).Year, tracked.Min(t => t.BookingDate).Month, 1).AddDays(-7);
+        var monthTo = tracked.Max(t => t.BookingDate).AddDays(7);
+        var neighbours = (await db.BankTransactions.AsNoTracking()
+                .Where(t => t.OrganizationId == organizationId && t.BookingDate >= monthFrom && t.BookingDate <= monthTo)
+                .ToListAsync(ct))
+            .Select(ToEntry).ToList();
+
         foreach (var tx in tracked.Where(t => !t.Confirmed).OrderBy(t => t.BookingDate))
         {
+            var entry = ToEntry(tx);
             var candidates = docs.Where(d => !used.Contains(d.Id)).Select(Candidate).ToList();
-            var suggestion = BankMatcher.Suggest(ToEntry(tx), candidates, people, ownIbans, org.Name);
+            var suggestion = BankMatcher.Suggest(entry, candidates, people, ownIbans, org.Name);
             tx.Kind = suggestion.Kind;
             tx.DocumentId = suggestion.DocumentId;
             tx.PersonId = suggestion.PersonId;
             tx.Note = suggestion.Reason;
+            tx.SuggestedBy = suggestion.Kind == BankKind.Unexplained ? null : "reegel";
+            var flags = new List<string>();
+            // Reegel, mis pole kindel (nt kuluhüvitis summa järgi, laekumine omanikult), vajab inimese pilku.
+            if (!suggestion.Certain && suggestion.Kind != BankKind.Unexplained)
+                flags.Add(suggestion.Reason);
+
+            // Reeglid ei osanud: kas inimene on sama asja varem kinnitanud?
+            if (suggestion.Kind == BankKind.Unexplained && BankHistory.Guess(entry, suggestion.PersonId, history) is { } guess)
+            {
+                tx.Kind = guess.Kind;
+                tx.PersonId = guess.PersonId ?? suggestion.PersonId;
+                tx.Note = guess.Reason;
+                tx.SuggestedBy = "ajalugu";
+                if (guess.Flag is not null)
+                    flags.Add(guess.Flag);
+            }
             if (suggestion.DocumentId is { } d)
                 used.Add(d);
+
+            flags.AddRange(BankHistory.Flags(entry, tx.Kind, history, neighbours));
+            tx.Flag = Cut(flags.Count == 0 ? null : string.Join("; ", flags.Distinct()), 300);
         }
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Inimese kinnitatud read viimase kahe aasta jooksul – nendest õpitakse.</summary>
+    static async Task<List<HistoryRow>> HistoryAsync(AppDbContext db, Guid organizationId, CancellationToken ct)
+    {
+        var since = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-2);
+        return (await db.BankTransactions.AsNoTracking()
+                .Where(t => t.OrganizationId == organizationId && t.Confirmed && t.BookingDate >= since)
+                .ToListAsync(ct))
+            .Select(t => new HistoryRow(ToEntry(t), t.Kind, t.PersonId))
+            .ToList();
+    }
+
+    /// <summary>Selgitamata read, mida AI-le saata saab (kuu kaupa, kinnitamata).</summary>
+    public async Task<int> UnexplainedCountAsync(Guid organizationId, Period period, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.BankTransactions.CountAsync(t => t.OrganizationId == organizationId && !t.Confirmed && t.Kind == BankKind.Unexplained
+                                                          && t.BookingDate >= period.From && t.BookingDate <= period.ToInclusive, ct);
+    }
+
+    /// <summary>
+    /// AI pakub selgitamata ridadele liigi. AI-le läheb teise poole nimi, selgitus, viide, summa ja kuupäev;
+    /// inimeste nimede asemel sildid (P1 = omanik…), IBAN-e ja isikukoode ei saadeta.
+    /// Pakkumine jääb kinnitamata; ebakindel või isiklik märgitakse üle vaatamiseks.
+    /// </summary>
+    public async Task<int> SuggestWithAiAsync(Guid organizationId, Period period, InvoiceCollector.Ai.IStructuredAi ai, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var org = await db.Organizations.AsNoTracking().FirstAsync(o => o.Id == organizationId, ct);
+        var rows = await db.BankTransactions
+            .Where(t => t.OrganizationId == organizationId && !t.Confirmed && t.Kind == BankKind.Unexplained
+                        && t.BookingDate >= period.From && t.BookingDate <= period.ToInclusive)
+            .OrderBy(t => t.BookingDate)
+            .ToListAsync(ct);
+        if (rows.Count == 0)
+            return 0;
+
+        var people = await db.People.AsNoTracking().Where(p => p.OrganizationId == organizationId && p.Active).OrderByDescending(p => p.IsOwner).ThenBy(p => p.Name).ToListAsync(ct);
+        var labels = people.Select((p, i) => (Person: p, Label: $"P{i + 1}")).ToList();
+        var labelOf = labels.ToDictionary(x => x.Person.Id, x => x.Label);
+        var personOf = labels.ToDictionary(x => x.Label, x => x.Person, StringComparer.OrdinalIgnoreCase);
+        var aiPeople = labels.Select(x => new AiPersonInfo(x.Label,
+            (x.Person.IsOwner ? "omanik, " : "") + (x.Person.Contract == ContractType.Employment ? "tööleping" : "juhatuse liige"))).ToList();
+        var soleOwner = people.Count(p => p.IsOwner) == 1 ? people.First(p => p.IsOwner) : null;
+
+        var examples = (await HistoryAsync(db, organizationId, ct))
+            .Where(h => h.PersonId is null)
+            .OrderByDescending(h => h.Entry.BookingDate)
+            .Select(h => (Name: BankHistory.Display(h.Entry), h.Kind))
+            .Where(h => h.Name is not null)
+            .DistinctBy(h => h.Name)
+            .Take(40)
+            .Select(h => new AiHistoryExample(h.Name!, h.Kind))
+            .ToList();
+
+        var applied = 0;
+        foreach (var batch in rows.Chunk(BankAiClassifier.MaxRows))
+        {
+            var input = batch.Select(t => new AiBankRow(
+                // Inimese nimi ja konto jäävad siia arvutisse – AI näeb ainult silti.
+                t.PersonId is { } pid && labelOf.ContainsKey(pid)
+                    ? ToEntry(t) with { CounterpartyName = null, CounterpartyIban = null }
+                    : ToEntry(t) with { CounterpartyIban = null },
+                t.PersonId is { } id && labelOf.TryGetValue(id, out var l) ? l : null)).ToList();
+
+            var suggestions = await BankAiClassifier.SuggestAsync(ai, org.Name, input, aiPeople, examples, ct);
+            foreach (var s in suggestions)
+            {
+                var tx = batch[s.Index];
+                var person = s.PersonLabel is { } label && personOf.TryGetValue(label, out var p) ? p.Id : tx.PersonId;
+                if (NeedsPerson(s.Kind) && person is null)
+                    person = soleOwner?.Id;
+                if (NeedsPerson(s.Kind) && person is null)
+                    continue;   // ei tea, kellega seotud – jääb inimese otsustada
+
+                tx.Kind = s.Kind;
+                tx.PersonId = NeedsPerson(s.Kind) ? person : tx.PersonId;
+                tx.Note = "AI: " + s.Reason;
+                tx.SuggestedBy = s.Kind == BankKind.Unexplained ? tx.SuggestedBy : "AI";
+                var flags = new[] { tx.Flag, s.Flag }.Where(f => f is not null).Distinct();
+                tx.Flag = Cut(string.Join("; ", flags) is { Length: > 0 } joined ? joined : null, 300);
+                applied++;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return applied;
     }
 
     static async Task<HashSet<Guid>> LinkedDocumentIdsAsync(AppDbContext db, Guid organizationId, Guid? except, CancellationToken ct) =>
@@ -249,6 +361,16 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
 
     public static BankEntry ToEntry(BankTransaction t) =>
         new(t.AccountIban, t.BookingDate, t.Amount, t.Currency, t.CounterpartyName, t.CounterpartyIban, t.Reference, t.Description, t.BankRef, t.BankCode);
+
+    /// <summary>
+    /// Kas pakkumise võib kinnitada koos teistega: liik on valitud, vajalik arve/inimene olemas ja
+    /// hoiatust pole (hoiatusega read vaatab inimene ükshaaval üle).
+    /// </summary>
+    public static bool Confirmable(BankTransaction t) =>
+        !t.Confirmed && t.Kind != BankKind.Unexplained && t.Flag is null
+        && (t.Kind is not (BankKind.PurchaseInvoice or BankKind.SalesInvoice) || t.DocumentId is not null)
+        && (!NeedsPerson(t.Kind) || t.PersonId is not null)
+        && !(t.Note?.Contains("vali õige", StringComparison.Ordinal) ?? false);
 
     public static bool NeedsPerson(BankKind kind) =>
         kind is BankKind.Salary or BankKind.Dividend or BankKind.Mileage or BankKind.OwnerAccount or BankKind.PrivateOwed or BankKind.FringeBenefit or BankKind.ExpenseReimbursement;

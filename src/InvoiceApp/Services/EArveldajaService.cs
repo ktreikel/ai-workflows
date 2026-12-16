@@ -158,6 +158,28 @@ public sealed class EArveldajaService(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// AI pakub kulukonto tarnijatele, kellel seda veel pole. Ei salvesta – inimene kinnitab
+    /// (seejärel jääb valik tarnija kaupa meelde ja AI-d pole enam vaja).
+    /// </summary>
+    public async Task<IReadOnlyList<CostSuggestion>> SuggestCostsAsync(Guid organizationId, IEnumerable<Document> documents, InvoiceCollector.Ai.IStructuredAi ai, CancellationToken ct = default)
+    {
+        var catalog = await CatalogAsync(organizationId, ct: ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
+        var known = await SupplierCostsAsync(organizationId, ct);
+        string company;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+            company = (await db.Organizations.AsNoTracking().FirstAsync(o => o.Id == organizationId, ct)).Name;
+
+        var suppliers = documents
+            .Where(d => d.Direction == InvoiceDirection.Purchase && !known.ContainsKey(SupplierKey(d)))
+            .GroupBy(SupplierKey)
+            .Select(g => g.First())
+            .Select(d => new CostSupplier(SupplierKey(d), d.Data.SupplierName ?? "?", d.Data.SupplierCountry,
+                string.IsNullOrWhiteSpace(d.Data.Notes) ? null : Cut(d.Data.Notes, 200), d.Data.TotalAmount, d.Data.Currency))
+            .ToList();
+        return await CostAiAdvisor.SuggestAsync(ai, company, suppliers, catalog.Articles, ct);
+    }
+
     // ── Pangarea liik → konto ─────────────────────────────────────────────────
 
     public async Task<Dictionary<BankKind, int>> KindAccountsAsync(Guid organizationId, CancellationToken ct = default)

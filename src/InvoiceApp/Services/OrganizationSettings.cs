@@ -41,6 +41,14 @@ public sealed class OrganizationSettings(IDbContextFactory<AppDbContext> dbFacto
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task SetAutoAiBankAsync(Guid organizationId, bool enabled, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var org = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
+        org.AutoAiBank = enabled;
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Ettemaksukonto viitenumber (ainult numbrid, kontrollnumber 7-3-1 meetodil).</summary>
     public async Task SetTaxReferenceAsync(Guid organizationId, string? reference, CancellationToken ct = default)
     {
@@ -175,4 +183,33 @@ public sealed class ExtractorFactory(OrganizationSettings settings, IHttpClientF
             new AnthropicClient { ApiKey = settings.GetApiKey(organization) ?? throw new InvoiceExtractionException("Claude'i API võti puudub – lisa see lehel Seaded.") },
             new ExtractorOptions { Model = organization.AiModel ?? new ExtractorOptions().Model }),
     };
+}
+
+/// <summary>Struktureeritud AI (pangaread, kulukontod) sama pakkuja ja võtmega, mis arvete lugemisel.</summary>
+public interface IStructuredAiFactory
+{
+    /// <summary>null = AI pole seadistatud (võti puudub).</summary>
+    InvoiceCollector.Ai.IStructuredAi? Create(Organization organization);
+}
+
+public sealed class StructuredAiFactory(OrganizationSettings settings, IHttpClientFactory httpClients) : IStructuredAiFactory
+{
+    public InvoiceCollector.Ai.IStructuredAi? Create(Organization organization)
+    {
+        switch (organization.AiProvider)
+        {
+            case AiProvider.OpenAi:
+                return organization.AiModel is { } m && settings.GetOpenAiKey(organization) is { } key
+                    ? new InvoiceCollector.Ai.OpenAiStructuredAi(httpClients.CreateClient(ExtractorFactory.HttpClientName), new OpenAiOptions { Model = m, ApiKey = key })
+                    : null;
+            case AiProvider.Custom:
+                return organization.AiModel is { } cm && organization.AiBaseUrl is { } url
+                    ? new InvoiceCollector.Ai.OpenAiStructuredAi(httpClients.CreateClient(ExtractorFactory.HttpClientName), new OpenAiOptions { Model = cm, BaseUrl = url, ApiKey = settings.GetOpenAiKey(organization) })
+                    : null;
+            default:
+                return settings.GetApiKey(organization) is { } claudeKey
+                    ? new InvoiceCollector.Ai.ClaudeStructuredAi(new Anthropic.AnthropicClient { ApiKey = claudeKey }, organization.AiModel ?? new ExtractorOptions().Model)
+                    : null;
+        }
+    }
 }

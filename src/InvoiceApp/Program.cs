@@ -74,6 +74,7 @@ builder.Services.AddHttpClient(MicrosoftConnection.HttpClientName, c => c.Timeou
 builder.Services.AddSingleton<MicrosoftConnection>();
 builder.Services.AddSingleton<MonthMail>();
 builder.Services.AddSingleton<BankService>();
+builder.Services.AddSingleton<IStructuredAiFactory, StructuredAiFactory>();
 builder.Services.AddSingleton<PayrollService>();
 builder.Services.AddHttpClient(EArveldajaService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddSingleton<EArveldajaService>();

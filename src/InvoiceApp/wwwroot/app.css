@@ -309,3 +309,10 @@ details.kind-accounts summary { cursor: pointer; font-weight: 620; }
 .kind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .75rem 1.25rem; margin-top: .75rem; }
 .kind-grid label { display: grid; gap: .25rem; }
 .kind-grid select { max-width: 100%; }
+
+/* ── Pakkumised ja hoiatused ── */
+.ledger tr.warn > td { background: #fff8e6; }
+.ledger tr.warn > td.mark { box-shadow: inset 4px 0 0 var(--amber); }
+.flag-text { display: block; color: #7a4d00; font-size: .9rem; margin-top: .2rem; }
+.source { display: inline-block; margin-left: .35rem; padding: 0 .35rem; border: 1px solid var(--rule-strong); border-radius: 3px; font-size: .75rem; color: var(--ink-soft); }
+select.suggested { border-color: var(--amber); background: #fff8e6; }

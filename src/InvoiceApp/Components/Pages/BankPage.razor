@@ -5,6 +5,8 @@
 @using System.Globalization
 @inject BankService Bank
 @inject PayrollService Payroll
+@inject OrganizationSettings Settings
+@inject IStructuredAiFactory AiFactory
 
 <PageTitle>Pank @(period?.DisplayName) – Arved</PageTitle>
 
@@ -40,22 +42,43 @@ else
     @if (rows.Count > 0)
     {
         var open = rows.Count(r => !r.Confirmed);
+        var unexplained = rows.Count(r => !r.Confirmed && r.Kind == BankKind.Unexplained);
+        var confirmable = rows.Count(BankService.Confirmable);
+        var flagged = rows.Count(r => !r.Confirmed && r.Flag is not null);
         <div class="results-head">
             <h2>@rows.Count rida <span class="count">@(open == 0 ? "kõik kinnitatud" : $"{open} kinnitamata")</span></h2>
             <div class="actions">
                 <label class="check small"><input type="checkbox" @bind="onlyOpen" /> ainult kinnitamata</label>
                 <button type="button" class="btn quiet small" @onclick="RematchAsync" disabled="@busy">Seo uuesti</button>
-                <button type="button" class="btn primary small" @onclick="ConfirmSureAsync" disabled="@busy">Kinnita kindlad</button>
+                @if (aiAvailable && unexplained > 0)
+                {
+                    <button type="button" class="btn small" @onclick="SuggestWithAiAsync" disabled="@busy">@(busy ? "Mõtlen…" : $"Paku AI-ga ({unexplained})")</button>
+                }
+                <button type="button" class="btn primary small" @onclick="ConfirmSureAsync" disabled="@(busy || confirmable == 0)">Kinnita märkimata (@confirmable)</button>
             </div>
         </div>
-        <p class="muted small">Kood pakub iga rea kohta, mis see on. Kindlad pakkumised (arve, maks, pangatasu) saad kinnitada korraga; inimestega seotud makseid (palk, dividend, laen) otsustad ise.</p>
+        <p class="muted small">Rakendus pakub iga rea kohta, mis see on: reeglid (arve, maks, pangatasu), varasemad otsused ja soovi korral AI.
+            Kollase hoiatusega read@(flagged > 0 ? $" ({flagged})" : "") vaata üle ükshaaval – need ei kinnitu koos teistega.
+            @if (aiAvailable)
+            {
+                <label class="check small"><input type="checkbox" checked="@autoAi" @onchange="ToggleAutoAiAsync" /> paku pärast importi kohe AI-ga</label>
+            }
+            else
+            {
+                <span>AI jaoks lisa lehel <a href="seaded">Seaded</a> mudeli võti.</span>
+            }
+        </p>
+        @if (aiAvailable && unexplained > 0)
+        {
+            <p class="muted small">AI-le saadetakse selgitamata ridade teise poole nimi, selgitus, viide, summa ja kuupäev. Inimeste nimede asemel silt (P1 = omanik), IBAN-e ja isikukoode ei saadeta.</p>
+        }
 
         <table class="ledger bank">
             <thead><tr><th class="mark"></th><th>Kuupäev</th><th>Teine pool ja selgitus</th><th class="num">Summa</th></tr></thead>
             <tbody>
                 @foreach (var r in rows.Where(r => !onlyOpen || !r.Confirmed))
                 {
-                    <tr class="@(r.Confirmed ? "done" : r.Kind == BankKind.Unexplained ? "flag" : "")">
+                    <tr class="@(r.Confirmed ? "done" : r.Kind == BankKind.Unexplained ? "flag" : r.Flag is not null ? "warn" : "")">
                         <td class="mark"><span class="stamp @(r.Confirmed ? "confirmed" : r.Kind == BankKind.Unexplained ? "failed" : "needsreview")">@BankService.Label(r.Kind)</span></td>
                         <td class="nowrap">@r.BookingDate.ToString("dd.MM")</td>
                         <td>
@@ -71,7 +94,11 @@ else
                             }
                             @if (r.Note is not null && !r.Confirmed)
                             {
-                                <span class="why">→ @r.Note</span>
+                                <span class="why">→ @r.Note @if (r.SuggestedBy is { } by) { <span class="source">@by</span> }</span>
+                            }
+                            @if (r.Flag is not null && !r.Confirmed)
+                            {
+                                <span class="flag-text">Kontrolli: @r.Flag</span>
                             }
                             @if (editing?.Id == r.Id)
                             {
@@ -173,7 +200,7 @@ else
     private IReadOnlyList<BankTransaction> rows = [];
     private IReadOnlyList<Person> people = [];
     private IReadOnlyList<Document> linkable = [];
-    private bool busy, ok, onlyOpen;
+    private bool busy, ok, onlyOpen, aiAvailable, autoAi;
     private string? message;
 
     private BankTransaction? editing;
@@ -195,6 +222,37 @@ else
         var orgId = await OrganizationIdAsync();
         rows = await Bank.ListAsync(orgId, period!);
         people = await Payroll.PeopleAsync(orgId);
+        var org = await Settings.GetAsync(orgId);
+        aiAvailable = org is not null && AiFactory.Create(org) is not null;
+        autoAi = org?.AutoAiBank ?? false;
+    }
+
+    private async Task SuggestWithAiAsync()
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            var orgId = await OrganizationIdAsync();
+            var org = await Settings.GetAsync(orgId);
+            var ai = org is null ? null : AiFactory.Create(org);
+            if (ai is null)
+                throw new InvalidOperationException("AI pole seadistatud – lisa mudeli võti lehel Seaded.");
+            var n = await Bank.SuggestWithAiAsync(orgId, period!, ai);
+            (ok, message) = (true, n == 0 ? "AI ei osanud ühelegi reale kindlat pakkumist teha – vali ise." : $"AI pakkus {n} reale liigi. Vaata üle ja kinnita.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvoiceExtractionException or HttpRequestException or TaskCanceledException)
+        {
+            (ok, message) = (false, $"AI pakkumine ebaõnnestus: {ex.Message}");
+        }
+        finally { busy = false; }
+        await LoadAsync();
+    }
+
+    private async Task ToggleAutoAiAsync(ChangeEventArgs e)
+    {
+        autoAi = e.Value is true;
+        await Settings.SetAutoAiBankAsync(await OrganizationIdAsync(), autoAi);
     }
 
     private async Task ImportAsync(InputFileChangeEventArgs e)
@@ -203,6 +261,7 @@ else
         message = null;
         var orgId = await OrganizationIdAsync();
         var notes = new List<string>();
+        var importedMonths = new HashSet<string>();
         ok = true;
         foreach (var file in e.GetMultipleFiles(12))
         {
@@ -212,6 +271,7 @@ else
                 using var buffer = new MemoryStream();
                 await stream.CopyToAsync(buffer);
                 var result = await Bank.ImportAsync(orgId, buffer.ToArray());
+                importedMonths.UnionWith(result.Months);
                 notes.Add($"{file.Name}: {result.Added} uut rida" + (result.AlreadyThere > 0 ? $", {result.AlreadyThere} oli juba olemas" : "")
                           + (result.Months.Count > 0 ? $" ({string.Join(", ", result.Months.Select(m => Period.Parse(m).DisplayName))})" : "") + ".");
             }
@@ -222,6 +282,22 @@ else
             }
         }
         message = string.Join(" ", notes);
+        var org = await Settings.GetAsync(orgId);
+        if (org is { AutoAiBank: true } && AiFactory.Create(org) is { } ai)
+        {
+            try
+            {
+                var total = 0;
+                foreach (var m in importedMonths.Order())
+                    total += await Bank.SuggestWithAiAsync(orgId, Period.Parse(m), ai);
+                if (total > 0)
+                    message += $" AI pakkus {total} selgitamata reale liigi.";
+            }
+            catch (Exception ex) when (ex is InvoiceExtractionException or HttpRequestException or TaskCanceledException)
+            {
+                message += $" AI pakkumine ebaõnnestus: {ex.Message}";
+            }
+        }
         busy = false;
         await LoadAsync();
     }
@@ -230,7 +306,7 @@ else
     {
         busy = true;
         var n = await Bank.ConfirmSuggestionsAsync(await OrganizationIdAsync(), period!);
-        (ok, message) = (true, n == 0 ? "Kindlaid pakkumisi polnud. Ülejäänud read vali ükshaaval." : $"{n} rida kinnitatud.");
+        (ok, message) = (true, n == 0 ? "Kinnitamiseks valmis pakkumisi polnud. Ülejäänud read vali ükshaaval." : $"{n} rida kinnitatud. Hoiatusega read vaata üle ükshaaval.");
         busy = false;
         await LoadAsync();
     }

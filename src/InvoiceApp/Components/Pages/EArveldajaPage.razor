@@ -7,6 +7,7 @@
 @inject DocumentService Documents
 @inject BankService Bank
 @inject OrganizationSettings Settings
+@inject IStructuredAiFactory AiFactory
 
 <PageTitle>e-arveldaja @(period?.DisplayName) – Arved</PageTitle>
 
@@ -56,7 +57,26 @@ else
             }
             else
             {
+                var withoutCost = purchases.Where(d => d.EArveldajaId is null && !costs.ContainsKey(EArveldajaService.SupplierKey(d))).Select(EArveldajaService.SupplierKey).Distinct().Count();
+                var sureSuggestions = costSuggestions.Values.Count(c => c.Certain && !costs.ContainsKey(c.SupplierKey));
                 <p class="muted small">Vali iga tarnija jaoks üks kord, mis kuluga on tegu. Järgmised sama tarnija arved lähevad sinna ise.</p>
+                @if (withoutCost > 0 && catalog is not null)
+                {
+                    <p class="actions">
+                        @if (aiAvailable)
+                        {
+                            <button type="button" class="btn small" @onclick="SuggestCostsAsync" disabled="@busy">@(busy ? "Mõtlen…" : $"Paku kulukontod AI-ga ({withoutCost} tarnijat)")</button>
+                        }
+                        @if (sureSuggestions > 0)
+                        {
+                            <button type="button" class="btn primary small" @onclick="AcceptSureCostsAsync" disabled="@busy">Kinnita kindlad pakkumised (@sureSuggestions)</button>
+                        }
+                    </p>
+                    @if (aiAvailable)
+                    {
+                        <p class="muted small">AI-le saadetakse tarnija nimi, riik, arve summa ja lühikirjeldus ning sinu e-arveldaja ostuartiklite nimed.</p>
+                    }
+                }
                 <table class="ledger">
                     <thead><tr><th class="mark"></th><th>Tarnija ja arve</th><th>Kulu (ostuartikkel)</th><th class="num">Summa</th></tr></thead>
                     <tbody>
@@ -74,13 +94,19 @@ else
                                 <td>
                                     @if (catalog is not null && d.EArveldajaId is null)
                                     {
-                                        <select aria-label="@($"Kulu: {d.Data.SupplierName}")" value="@(cost?.PurchaseArticleId.ToString() ?? "")" @onchange="e => SetCostAsync(d, e.Value?.ToString(), cost?.ReverseChargeGoods ?? false)">
+                                        var suggested = cost is null ? costSuggestions.GetValueOrDefault(key) : null;
+                                        <select class="@(suggested is not null ? "suggested" : "")" aria-label="@($"Kulu: {d.Data.SupplierName}")" value="@(cost?.PurchaseArticleId.ToString() ?? suggested?.ArticleId.ToString() ?? "")" @onchange="e => SetCostAsync(d, e.Value?.ToString(), cost?.ReverseChargeGoods ?? false)">
                                             <option value="">— vali —</option>
                                             @foreach (var a in catalog.Articles)
                                             {
                                                 <option value="@a.Id">@a.NameEst (@a.AccountsId)</option>
                                             }
                                         </select>
+                                        @if (suggested is not null)
+                                        {
+                                            <span class="@(suggested.Certain ? "why" : "flag-text")">AI@(suggested.Certain ? "" : ", pole kindel"): @suggested.Reason
+                                                <button type="button" class="link small" @onclick="() => SetCostAsync(d, suggested.ArticleId.ToString(), false)">Kinnita</button></span>
+                                        }
                                         @if (treatment is VatTreatment.EuReverseCharge && cost is not null)
                                         {
                                             <label class="check small"><input type="checkbox" checked="@cost.ReverseChargeGoods" @onchange="e => SetCostAsync(d, cost.PurchaseArticleId.ToString(), e.Value is true)" /> kaup (mitte teenus)</label>
@@ -129,9 +155,14 @@ else
 
             @if (catalog is not null)
             {
+                var missingKinds = EArveldajaService.AccountKinds.Count(k => !kindAccounts.ContainsKey(k) && EArveldajaService.SuggestAccount(k, catalog.Accounts) is not null);
                 <details class="kind-accounts" open="@(bank.Any(t => t.EArveldajaId is null && EArveldajaService.AccountKinds.Contains(t.Kind) && !kindAccounts.ContainsKey(t.Kind)))">
                     <summary>Kontod pangarea liigi järgi</summary>
                     <p class="muted small">Arveteta pangaread (maksud, pangatasu, palk, dividend, omaniku laen…) kirjendatakse nendele kontodele. Soovitus on Eesti standardkontoplaani järgi – kontrolli või küsi raamatupidajalt.</p>
+                    @if (missingKinds > 0)
+                    {
+                        <p><button type="button" class="btn small" @onclick="AcceptKindSuggestionsAsync">Kasuta soovitusi (@missingKinds)</button></p>
+                    }
                     <div class="kind-grid">
                         @foreach (var k in EArveldajaService.AccountKinds)
                         {
@@ -174,6 +205,8 @@ else
     private Dictionary<Guid, Document> docs = [];
     private Dictionary<string, SupplierCost> costs = [];
     private Dictionary<BankKind, int> kindAccounts = [];
+    private Dictionary<string, CostSuggestion> costSuggestions = [];
+    private bool aiAvailable;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -188,6 +221,7 @@ else
         var orgId = await OrganizationIdAsync();
         var org = await Settings.GetAsync(orgId);
         connectedAs = org?.EArveldajaConnectedAs;
+        aiAvailable = org is not null && AiFactory.Create(org) is not null;
         demo = org?.EArveldajaDemo ?? true;
         if (connectedAs is null)
             return;
@@ -225,6 +259,50 @@ else
             costs = await EArveldaja.SupplierCostsAsync(await OrganizationIdAsync());
         }
         catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+    }
+
+    private async Task SuggestCostsAsync()
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            var orgId = await OrganizationIdAsync();
+            var org = await Settings.GetAsync(orgId);
+            var ai = (org is null ? null : AiFactory.Create(org)) ?? throw new InvalidOperationException("AI pole seadistatud – lisa mudeli võti lehel Seaded.");
+            var result = await EArveldaja.SuggestCostsAsync(orgId, purchases.Where(d => d.EArveldajaId is null), ai);
+            costSuggestions = result.ToDictionary(r => r.SupplierKey);
+            (ok, message) = (true, result.Count == 0 ? "AI ei leidnud sobivaid kulukontosid – vali ise." : $"AI pakkus {result.Count} tarnijale kulukonto. Vaata üle ja kinnita.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvoiceExtractionException or HttpRequestException or TaskCanceledException or InvoiceCollector.EArveldaja.EArveldajaException)
+        {
+            (ok, message) = (false, $"AI pakkumine ebaõnnestus: {ex.Message}");
+        }
+        finally { busy = false; }
+    }
+
+    private async Task AcceptSureCostsAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        foreach (var s in costSuggestions.Values.Where(c => c.Certain && !costs.ContainsKey(c.SupplierKey)))
+        {
+            if (purchases.FirstOrDefault(d => EArveldajaService.SupplierKey(d) == s.SupplierKey) is { } doc)
+                await EArveldaja.SetSupplierCostAsync(orgId, doc, s.ArticleId, false);
+        }
+        costs = await EArveldaja.SupplierCostsAsync(orgId);
+    }
+
+    private async Task AcceptKindSuggestionsAsync()
+    {
+        if (catalog is null)
+            return;
+        var orgId = await OrganizationIdAsync();
+        foreach (var k in EArveldajaService.AccountKinds.Where(k => !kindAccounts.ContainsKey(k)))
+        {
+            if (EArveldajaService.SuggestAccount(k, catalog.Accounts) is { } account)
+                await EArveldaja.SetKindAccountAsync(orgId, k, account);
+        }
+        kindAccounts = await EArveldaja.KindAccountsAsync(orgId);
     }
 
     private async Task SetKindAsync(BankKind kind, string? accountId)
