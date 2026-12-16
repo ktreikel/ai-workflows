@@ -199,7 +199,7 @@ public class TsdTests
         await payroll.SavePersonAsync(Bilderman.Id, Kert());
         var person = Assert.Single(await payroll.PeopleAsync(Bilderman.Id));
         Assert.DoesNotContain("59912310001", person.PersonalCodeProtected);
-        Assert.Equal("…0299", person.PersonalCodeHint);
+        Assert.Equal("…0001", person.PersonalCodeHint);
         Assert.Equal("59912310001", payroll.PersonalCode(person));
         Assert.Empty(await payroll.PeopleAsync(Other.Id));
     }
