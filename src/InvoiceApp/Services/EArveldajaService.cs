@@ -29,6 +29,9 @@ public sealed class EArveldajaService(
 {
     public const string HttpClientName = "earveldaja";
 
+    public const string DemoRefusal =
+        "Demokeskkonda päris andmeid ei saadeta: RIK-i tingimuste järgi on demo andmed kõigile nähtavad. Proovi näidisarvega või ühenda päris e-arveldaja.";
+
     readonly IDataProtector _protector = protection.CreateProtector("Arved.EArveldaja.v1");
     readonly ConcurrentDictionary<Guid, (DateTimeOffset At, EArveldajaCatalog Catalog)> _catalogs = new();
 
@@ -203,6 +206,7 @@ public sealed class EArveldajaService(
     /// <summary>Saada kuu kinnitatud ostuarved, mida veel saadetud pole.</summary>
     public async Task<SendResult> SendPurchasesAsync(Guid organizationId, Period period, CancellationToken ct = default)
     {
+        await RefuseDemoAsync(organizationId, ct);
         var client = await GetClientAsync(organizationId, ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
         // KM käsitlus e-arveldaja ettevõtte järgi – see on raamatupidamine (demofirmal KMKR-i pole).
         var vatRegistered = (await client.GetVatInfoAsync(ct)).VatNumber is { Length: > 0 };
@@ -291,6 +295,7 @@ public sealed class EArveldajaService(
     /// <summary>Saada kuu kinnitatud pangaread ja seo need arvete või kontodega.</summary>
     public async Task<SendResult> SendBankAsync(Guid organizationId, Period period, CancellationToken ct = default)
     {
+        await RefuseDemoAsync(organizationId, ct);
         var client = await GetClientAsync(organizationId, ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
         var catalog = await CatalogAsync(organizationId, ct: ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
         var kindAccounts = await KindAccountsAsync(organizationId, ct);
@@ -345,6 +350,76 @@ public sealed class EArveldajaService(
             await db.SaveChangesAsync(ct);
         }
         return new SendResult(sent, failed, messages);
+    }
+
+    async Task RefuseDemoAsync(Guid organizationId, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (await db.Organizations.AsNoTracking().AnyAsync(o => o.Id == organizationId && o.EArveldajaDemo, ct))
+            throw new InvalidOperationException(DemoRefusal);
+    }
+
+    /// <summary>
+    /// Demo läbimäng ainult väljamõeldud andmetega: näidistarnija, näidisarve (PDF), kinnitamine,
+    /// pangatehing ja selle sidumine arvega. Sinu arveid, nimesid ega kontonumbreid ei saadeta.
+    /// </summary>
+    public async Task<string> SendDemoSampleAsync(Guid organizationId, CancellationToken ct = default)
+    {
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+        {
+            if (!await db.Organizations.AsNoTracking().AnyAsync(o => o.Id == organizationId && o.EArveldajaDemo, ct))
+                throw new InvalidOperationException("Näidisarvet saadetakse ainult demokeskkonda.");
+        }
+        var client = await GetClientAsync(organizationId, ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
+        var catalog = await CatalogAsync(organizationId, refresh: true, ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
+        var article = catalog.Articles.FirstOrDefault(a => a.NameEst is { } n && BankMatcher.Fold(n).Contains("kulu", StringComparison.Ordinal))
+                      ?? catalog.Articles.FirstOrDefault()
+                      ?? throw new InvalidOperationException("Demofirmal pole ühtegi ostuartiklit.");
+        var bank = catalog.BankAccounts.FirstOrDefault(b => b.AccountsDimensionsId is not null)
+                   ?? throw new InvalidOperationException("Demofirmal pole pangakontot. Lisa demos väljamõeldud pangakonto (Seadistused → Üldised seadistused → Pangakontod).");
+
+        try
+        {
+            var vatRegistered = (await client.GetVatInfoAsync(ct)).VatNumber is { Length: > 0 };
+            var now = clock.GetUtcNow();
+            var today = DateOnly.FromDateTime(now.UtcDateTime);
+            var number = DemoSample.Number(now);
+            var vat = vatRegistered ? Math.Round(DemoSample.Net * 0.24m, 2) : 0m;
+
+            var suppliers = await client.GetClientsAsync(ct);
+            var supplierId = suppliers.FirstOrDefault(c => c.IsDeleted != true && c.Name == DemoSample.Supplier)?.Id
+                             ?? await client.CreateSupplierAsync(DemoSample.Supplier, null, "EST", null, ct);
+
+            var (invoice, refusal) = PurchaseInvoiceMapper.Map(new PurchaseBooking(
+                supplierId, DemoSample.Supplier, number, today, today, "EUR", null,
+                DemoSample.Net, vat, DemoSample.Net + vat,
+                vatRegistered ? VatTreatment.DomesticInputVat : VatTreatment.NoVat,
+                new CostAccount(article.Id, article.AccountsId!.Value), vatRegistered, "Testteenus"));
+            if (invoice is null)
+                throw new InvalidOperationException(refusal);
+
+            var invoiceId = await client.CreatePurchaseInvoiceAsync(invoice, ct);
+            await client.UploadPurchaseInvoiceFileAsync(invoiceId, $"{number}.pdf", DemoSample.Pdf(number, today, DemoSample.Net, vat), ct);
+            await client.RegisterPurchaseInvoiceAsync(invoiceId, ct);
+
+            var txId = await client.CreateTransactionAsync(new JsonObject
+            {
+                ["accounts_dimensions_id"] = bank.AccountsDimensionsId,
+                ["type"] = "C",
+                ["amount"] = DemoSample.Net + vat,
+                ["cl_currencies_id"] = "EUR",
+                ["date"] = today.ToString("yyyy-MM-dd"),
+                ["description"] = $"Näidisarve {number} tasumine",
+                ["bank_account_name"] = DemoSample.Supplier,
+            }, ct);
+            await client.RegisterTransactionAsync(txId, [EDistribution.PurchaseInvoice(invoiceId, DemoSample.Net + vat)], ct);
+
+            return $"Näidisarve {number} ({(DemoSample.Net + vat).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("et-EE"))} €) on demos ostuarvete all kinnitatud, PDF juures, ja tasumine on sellega seotud (ostuarve nr {invoiceId}, tehing nr {txId}).";
+        }
+        catch (Exception ex) when (ex is EArveldajaException or HttpRequestException or TaskCanceledException)
+        {
+            throw new InvalidOperationException($"Näidisarve saatmine ebaõnnestus: {ex.Message}", ex);
+        }
     }
 
     /// <summary>Millega pangarida e-arveldajas seotakse. (null, null) = ei saadeta (nt oma kontode vahel).</summary>

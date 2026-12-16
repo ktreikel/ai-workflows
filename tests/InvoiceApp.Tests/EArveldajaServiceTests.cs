@@ -62,7 +62,7 @@ public class EArveldajaServiceTests
         }
         var fake = new FakeEArveldaja();
         var service = new EArveldajaService(host.Db, new EphemeralDataProtectionProvider(), new FakeEArveldaja.Factory(fake), host.Files, TimeProvider.System);
-        await service.ConnectAsync(Bilderman.Id, Key, demo: true);
+        await service.ConnectAsync(Bilderman.Id, Key, demo: false);
         return (host, fake, service, new BankService(host.Db, TimeProvider.System));
     }
 
@@ -73,7 +73,7 @@ public class EArveldajaServiceTests
         using var _h = host;
         await using var db = host.Db.CreateDbContext();
         var org = await db.Organizations.FirstAsync(o => o.Id == Bilderman.Id);
-        Assert.Equal("demo, EE102345678", org.EArveldajaConnectedAs);
+        Assert.Equal("päris, EE102345678", org.EArveldajaConnectedAs);
         Assert.DoesNotContain("pass", org.EArveldajaKeyProtected);
         Assert.Contains(fake.Calls, c => c.Path == "vat_info");
     }
@@ -95,6 +95,36 @@ public class EArveldajaServiceTests
         var both = new EArveldajaService(host.Db, new EphemeralDataProtectionProvider(), new FakeEArveldaja.Factory(new AlwaysUnauthorized()), host.Files, TimeProvider.System);
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => both.ConnectAsync(Bilderman.Id, Key, demo: false));
         Assert.Contains("ei demo- ega päris", ex.Message);
+    }
+
+    [Fact]
+    public async Task Demo_gets_only_a_fictional_sample_never_real_data()
+    {
+        using var host = new TestHost();
+        var fake = new FakeEArveldaja();
+        var service = new EArveldajaService(host.Db, new EphemeralDataProtectionProvider(), new FakeEArveldaja.Factory(fake), host.Files, TimeProvider.System);
+        await service.ConnectAsync(Bilderman.Id, Key, demo: true);
+        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "ost.pdf", Invoices.Purchase());
+        await host.Documents.ConfirmAsync(Bilderman.Id, doc.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SendPurchasesAsync(Bilderman.Id, Period.Month(2026, 11)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SendBankAsync(Bilderman.Id, Period.Month(2026, 11)));
+
+        var message = await service.SendDemoSampleAsync(Bilderman.Id);
+
+        Assert.Contains("Näidisarve DEMO-", message);
+        var writes = fake.Calls.Where(c => c.Method != "GET" && c.Body is not null).Select(c => c.Body!.ToJsonString()).ToList();
+        Assert.NotEmpty(writes);
+        Assert.All(writes, w =>
+        {
+            Assert.DoesNotContain("Bilderman", w);
+            Assert.DoesNotContain("Tarnija N", w);
+            Assert.DoesNotContain("14827364", w);
+        });
+        Assert.Contains(fake.Calls, c => c.Method == "PUT" && c.Path.EndsWith("/document_user"));
+        var pdf = Convert.FromBase64String((string)fake.Calls.Single(c => c.Method == "PUT").Body!["contents"]!);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+        Assert.Contains(fake.Calls, c => c.Method == "PATCH" && c.Path.StartsWith("transactions/"));
     }
 
     sealed class AlwaysUnauthorized : HttpMessageHandler

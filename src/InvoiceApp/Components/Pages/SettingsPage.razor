@@ -129,7 +129,7 @@
                 <label>Avalik võti <input @bind="eaPublic" autocomplete="off" spellcheck="false" /></label>
                 <label>Parool <input type="password" @bind="eaPassword" autocomplete="new-password" /></label>
             </div>
-            <label class="check"><input type="checkbox" @bind="eaDemo" /> Demokeskkond (proovimiseks – päris raamatupidamist ei muuda). Kui võti on tehtud teises keskkonnas, leiab programm selle ise.</label>
+            <label class="check"><input type="checkbox" @bind="eaDemo" /> Demokeskkond (proovimiseks). Demo andmed on RIK-i tingimuste järgi kõigile nähtavad, seega sinna saadetakse ainult väljamõeldud näidisarve. Kui võti on tehtud teises keskkonnas, leiab programm selle ise.</label>
             <div class="actions"><button type="submit" class="btn primary" disabled="@eaBusy">@(eaBusy ? "Kontrollin…" : "Salvesta ja kontrolli")</button></div>
         </form>
         <p class="aside">Võti hoitakse krüpteeritult ainult sinu arvutis. Kümme vigast katset viie minutiga blokeerib e-arveldajas ajutiselt sinu IP-aadressi.</p>

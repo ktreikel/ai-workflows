@@ -37,6 +37,16 @@ else
         {
             <p class="notice bad">@catalogError</p>
         }
+        @if (demo)
+        {
+            <section class="sheet">
+                <h2>Demokeskkond</h2>
+                <p>RIK-i tingimuste järgi on e-arveldaja demo andmed <b>kõigile nähtavad</b>, seega sinna sinu arveid ega pangaridu ei saadeta.
+                   Proovi kogu ahelat väljamõeldud näidisarvega: tarnija „@InvoiceCollector.EArveldaja.DemoSample.Supplier“, arve koos PDF-iga, kinnitamine ja tasumine.</p>
+                <p class="actions"><button type="button" class="btn primary" @onclick="SendSampleAsync" disabled="@busy">@(busy ? "Saadan…" : "Proovi näidisarvega")</button></p>
+                <p class="muted small">Kui näidis töötab, loo päris e-arveldajas (e-arveldaja.rik.ee) uus API võti ja ühenda see seadetes. Siis saad allpool oma arved ja pangaread saata.</p>
+            </section>
+        }
 
         <section class="sheet">
             <h2>Ostuarved <span class="count">@purchases.Count kinnitatud</span></h2>
@@ -86,7 +96,7 @@ else
                         }
                     </tbody>
                 </table>
-                <p class="actions"><button type="button" class="btn primary" @onclick="SendPurchasesAsync" disabled="@busy">@(busy ? "Saadan…" : "Saada ostuarved e-arveldajasse")</button></p>
+                <p class="actions"><button type="button" class="btn primary" @onclick="SendPurchasesAsync" disabled="@(busy || demo)" title="@(demo ? "Demosse päris arveid ei saadeta" : null)">@(busy ? "Saadan…" : "Saada ostuarved e-arveldajasse")</button></p>
             }
         </section>
 
@@ -114,7 +124,7 @@ else
                         }
                     </tbody>
                 </table>
-                <p class="actions"><button type="button" class="btn primary" @onclick="SendBankAsync" disabled="@busy">@(busy ? "Saadan…" : "Saada pangaread e-arveldajasse")</button></p>
+                <p class="actions"><button type="button" class="btn primary" @onclick="SendBankAsync" disabled="@(busy || demo)" title="@(demo ? "Demosse päris pangaridu ei saadeta" : null)">@(busy ? "Saadan…" : "Saada pangaread e-arveldajasse")</button></p>
             }
 
             @if (catalog is not null)
@@ -221,6 +231,15 @@ else
     {
         await EArveldaja.SetKindAccountAsync(await OrganizationIdAsync(), kind, int.TryParse(accountId, out var id) ? id : null);
         kindAccounts = await EArveldaja.KindAccountsAsync(await OrganizationIdAsync());
+    }
+
+    private async Task SendSampleAsync()
+    {
+        busy = true;
+        message = null;
+        try { (ok, message) = (true, await EArveldaja.SendDemoSampleAsync(await OrganizationIdAsync())); }
+        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+        finally { busy = false; }
     }
 
     private async Task SendPurchasesAsync()
