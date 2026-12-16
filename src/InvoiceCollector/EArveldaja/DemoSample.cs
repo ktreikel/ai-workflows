@@ -26,7 +26,7 @@ public static class DemoSample
         var font = builder.AddStandard14Font(Standard14Font.Helvetica);
         var et = CultureInfo.GetCultureInfo("et-EE");
 
-        page.AddText("NÄIDISARVE (väljamõeldud, ainult testimiseks)", 16, new PdfPoint(50, 780), bold);
+        page.AddText(Ascii("NÄIDISARVE (väljamõeldud, ainult testimiseks)"), 16, new PdfPoint(50, 780), bold);
         string[] lines =
         [
             Supplier,
@@ -41,9 +41,21 @@ public static class DemoSample
         var y = 740.0;
         foreach (var line in lines)
         {
-            page.AddText(line, 11, new PdfPoint(50, y), font);
+            page.AddText(Ascii(line), 11, new PdfPoint(50, y), font);
             y -= 18;
         }
         return builder.Build();
+    }
+
+    /// <summary>PDF-i standardfondid ei sisalda kõiki täpitähti – näidisarvel piisab ilma nendeta (ä → a).</summary>
+    static string Ascii(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var c in s.Normalize(System.Text.NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                sb.Append(c is '\u00A0' or '\u202F' ? ' ' : c);
+        }
+        return sb.ToString();
     }
 }
