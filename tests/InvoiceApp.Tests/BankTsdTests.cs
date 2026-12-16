@@ -100,7 +100,7 @@ public class TsdTests
     }
 
     static PersonInput Kert(Guid? id = null) =>
-        new(id, "Kert Treikelder", "59912310001", "EE001", IsOwner: true, ContractType.Employment, 2000m, 0.02m, 700m, SocialTaxMinimum: true);
+        new(id, "Kert Treikelder", "59912310001" /* väljamõeldud: sünniaeg 2099 */, "EE001", IsOwner: true, ContractType.Employment, 2000m, 0.02m, 700m, SocialTaxMinimum: true);
 
     [Fact]
     public async Task Salary_dividend_benefit_and_mileage_add_up_and_net_is_checked()
