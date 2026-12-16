@@ -136,6 +136,13 @@ namespace InvoiceApp.Data.Migrations
                     b.Property<Guid?>("DocumentId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EArveldajaError")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("EArveldajaId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ForPeriod")
                         .HasMaxLength(7)
                         .HasColumnType("TEXT");
@@ -188,6 +195,13 @@ namespace InvoiceApp.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("EArveldajaError")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("EArveldajaId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<decimal?>("EurRate")
                         .HasPrecision(18, 6)
@@ -315,6 +329,21 @@ namespace InvoiceApp.Data.Migrations
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("EArveldajaConnectedAs")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EArveldajaDemo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EArveldajaKeyProtected")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EArveldajaKindAccountsJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("GmailKeywords")
                         .HasMaxLength(2000)
@@ -472,6 +501,42 @@ namespace InvoiceApp.Data.Migrations
                     b.HasIndex("OrganizationId");
 
                     b.ToTable("People");
+                });
+
+            modelBuilder.Entity("InvoiceApp.Data.SupplierCost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PurchaseArticleId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ReverseChargeGoods")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SupplierKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SupplierName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "SupplierKey")
+                        .IsUnique();
+
+                    b.ToTable("SupplierCosts");
                 });
 
             modelBuilder.Entity("InvoiceApp.Data.Trip", b =>
@@ -766,6 +831,15 @@ namespace InvoiceApp.Data.Migrations
                 });
 
             modelBuilder.Entity("InvoiceApp.Data.Person", b =>
+                {
+                    b.HasOne("InvoiceApp.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InvoiceApp.Data.SupplierCost", b =>
                 {
                     b.HasOne("InvoiceApp.Data.Organization", null)
                         .WithMany()
