@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>AiWorkflows</RootNamespace>
+    <RootNamespace>Arved.Core</RootNamespace>
   </PropertyGroup>
 
 </Project>

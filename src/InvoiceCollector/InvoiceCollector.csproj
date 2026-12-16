@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AiWorkflows.Core\AiWorkflows.Core.csproj" />
+    <ProjectReference Include="..\Arved.Core\Arved.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="AiWorkflows" />
+    <Using Include="Arved.Core" />
   </ItemGroup>
 
 </Project>

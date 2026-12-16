@@ -40,12 +40,6 @@ public static class InvoiceFilter
         if (!hasDate)
             return FilterDecision.Review("arve kuupäev jäi tuvastamata (kasutasin kirja saabumise päeva)");
 
-        // 🧩 HARJUTUS 2.3 (docs/02): lisa reegel(id). Näiteks:
-        //   • summa üle 1000 € → Review („suur kulu, kontrolli üle“)?
-        //   • NetAmount + VatAmount ≠ TotalAmount → Review (mudel luges summa valesti)?
-        //   • kreeditarve ilma viiteta algsele arvele?
-        // Kirjuta iga reegli jaoks test (InvoiceFilterTests.cs).
-
         return FilterDecision.Include(buyer == PartyMatch.ByRegCode ? "ostja registrikood klapib" : "ostja nimi klapib");
     }
 

@@ -1,4 +1,4 @@
-# 5. Pank, palk ja TSD: masin teeb, inimene kontrollib
+# Pank, palk ja TSD: masin teeb, inimene kontrollib
 
 Eesmärk: kuu lõpus on tüütu töö tehtud ja inimesele jääb ainult kontroll. Iga otsus, mida kood kindlalt teha ei saa,
 muutub küsimuseks, mitte oletuseks.

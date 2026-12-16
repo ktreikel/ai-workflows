@@ -1,6 +1,6 @@
-# AI-töövood .NET-iga · AI workflows in .NET
+# Arved: kuu raamatupidamise eeltöö mikroettevõttele · Bookkeeping assistant for Estonian micro-companies
 
-[![CI](https://github.com/ktreikel/ai-workflows/actions/workflows/ci.yml/badge.svg)](https://github.com/ktreikel/ai-workflows/actions/workflows/ci.yml)
+[![CI](https://github.com/ktreikel/bilderman-arved/actions/workflows/ci.yml/badge.svg)](https://github.com/ktreikel/bilderman-arved/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **EN:** A local, open-source bookkeeping assistant for Estonian micro-companies, built in C# (.NET 10).
@@ -17,13 +17,12 @@ Pearaamat ja majandusaasta aruanne jäävad RIK-i tasuta e-arveldajasse, deklara
 
 Projekti ehitas [Bilderman](https://bilderman.eu). Kood on avatud, et seda saaks kontrollida, kasutada ja edasi arendada.
 Reeglid, mille järgi programm raamatupidamist teeb, on kirjas failis
-**[docs/07-raamatupidamise-reeglid.md](docs/07-raamatupidamise-reeglid.md)**.
+**[docs/raamatupidamise-reeglid.md](docs/raamatupidamise-reeglid.md)**.
 
 ## Mida see teeb
 
 | Töövoog | Mida teeb |
 |---|---|
-| **EmailTriage** | liigitab sissetuleva e-kirja (kategooria, prioriteet, kontaktandmed) |
 | **InvoiceCollector** (käsurida) | otsib Gmailist kuu ostu- ja müügiarved, Claude loeb PDF-id, kood otsustab, raamatupidajale tehakse **Gmaili mustand** koos arvete, kokkuvõtte ja käibemaksu CSV-ga |
 | **InvoiceApp** (allalaaditav programm „Arved“) | arved postist või failist, pangaväljavõte, palk ja TSD, kuu sulgemise kontroll, saatmine e-arveldajasse |
 
@@ -46,7 +45,7 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
 
 ## Kasutamine (ei vaja programmeerimist)
 
-1. Lae alla oma arvuti versioon lehelt **[Releases](https://github.com/ktreikel/ai-workflows/releases/latest)**:
+1. Lae alla oma arvuti versioon lehelt **[Releases](https://github.com/ktreikel/bilderman-arved/releases/latest)**:
    `Arved-win-x64.zip` (Windows), `Arved-osx-arm64.zip` (Mac M1–M4) või `Arved-linux-x64.zip`.
    Kui seal veel versiooni pole, käivita programm lähtekoodist (vt *Arendajale*).
 2. Paki zip lahti ja käivita **Arved.exe** (Macis `Arved`). Brauser avaneb ise aadressil http://127.0.0.1:5180.
@@ -89,13 +88,13 @@ Mis andmed kuhu lähevad, on kirjas failis [SECURITY.md](SECURITY.md).
 Vaja on [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
-git clone https://github.com/ktreikel/ai-workflows.git
-cd ai-workflows
+git clone https://github.com/ktreikel/bilderman-arved.git
+cd bilderman-arved
 dotnet test                                                # 230+ testi, API-t pole vaja
 dotnet run --project src/InvoiceApp                        # rakendus: http://127.0.0.1:5180
 ```
 
-Käsurea töövoogudeks (e-kirjade liigitus, Gmail → raamatupidaja) on vaja API võtit keskkonnamuutujas:
+Käsurea töövoo (Gmail → raamatupidaja) jaoks on vaja API võtit keskkonnamuutujas:
 
 ```powershell
 $env:ANTHROPIC_API_KEY = "sk-ant-..."                      # AINULT keskkonnamuutujas, mitte repos
@@ -103,31 +102,24 @@ copy invoice-collector.example.json invoice-collector.json # pane OMA ettevõte 
 dotnet run --project src/InvoiceCollector.Cli -- eval --repeat 3
 dotnet run --project src/InvoiceCollector.Cli -- collect --dry-run
 ```
-Gmaili jaoks on vaja oma Google Cloudi projekti. Juhend on failis [docs/02-arved-gmailist.md](docs/02-arved-gmailist.md).
+Gmaili jaoks on vaja oma Google Cloudi projekti. Juhend on failis [docs/arved-postist.md](docs/arved-postist.md).
 Uus versioon allalaadimiseks: `git tag v0.2.0 && git push origin v0.2.0`. Release workflow ehitab zip-failid.
 
-## Õppematerjal
+## Dokumentatsioon
 
-Iga etapp on eraldi juhend koos harjutustega (🧩):
-
-| Etapp | Teema | Mida õpid |
-|---|---|---|
-| 1 | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik, kulu, prompt caching |
-| 2 | [Arved Gmailist raamatupidajale](docs/02-arved-gmailist.md) | PDF-id Claude'iga, mudel tuvastab ja kood otsustab, Gmail API (OAuth), duplikaadid |
-| 3 | [Käibemaksu tehinguread](docs/03-kaibemaks.md) | ärireeglid koodis, müügiarved, CSV Excelile, skeemi keerukuse piirid |
-| 4 | [Arvete rakendus](docs/04-rakendus.md) | Blazor, SQLite + EF Core migratsioonid, krüpteeritud seaded, taustatöö, allalaaditav programm |
-| 5 | [Pank, palk ja TSD](docs/05-pank-ja-tsd.md) | camt.053, reeglid → ajalugu → AI → inimene, hoiatused, palgamaksud |
-| 6 | [e-arveldaja](docs/06-e-arveldaja.md) | RIK-i API allkiri, ostuarved, pangatehingud, demo ohutus |
-| 7 | [Raamatupidamise reeglid](docs/07-raamatupidamise-reeglid.md) | kõik reeglid ühes kohas raamatupidajale ülevaatamiseks |
-
-Kogu dokumentatsiooni indeks: [docs/README.md](docs/README.md).
+| Fail | Sisu |
+|---|---|
+| [Raamatupidamise reeglid](docs/raamatupidamise-reeglid.md) | kõik reeglid ühes kohas raamatupidajale ülevaatamiseks |
+| [Arved postist](docs/arved-postist.md) | Gmaili ühendus, PDF-ide lugemine, mudel tuvastab ja kood otsustab, duplikaadid |
+| [Käibemaks](docs/kaibemaks.md) | käibemaksu reeglid koodis, müügiarved, CSV raamatupidajale |
+| [Rakendus](docs/rakendus.md) | Blazor, SQLite ja migratsioonid, krüpteeritud seaded, taustatöö, allalaaditav programm |
+| [Pank, palk ja TSD](docs/pank-ja-tsd.md) | camt.053, reeglid → ajalugu → AI → inimene, hoiatused, palgamaksud |
+| [e-arveldaja](docs/e-arveldaja.md) | RIK-i API allkiri, ostuarved, pangatehingud, demo ohutus |
 
 ## Ülesehitus
 
 ```
-src/AiWorkflows.Core/        ühine: tokenite arvestus ja hinnad
-src/EmailTriage/             e-kirjade liigitus (skeem, prompt, eval)
-src/EmailTriage.Cli/         käsurida: classify, eval
+src/Arved.Core/              tokenite arvestus ja hinnad
 src/InvoiceCollector/        arvete tuum
   InvoiceExtraction.cs       skeem: mida mudel PDF-ist loeb
   InvoicePrompt.cs           prompt
@@ -164,7 +156,7 @@ tests/                       ühiktestid (ilma API-ta)
 ## Lahtiütlus
 
 Programm ei ole maksu- ega raamatupidamisnõustamine. Käibemaksu, TSD ja kannete reeglid on kirjas failis
-[docs/07-raamatupidamise-reeglid.md](docs/07-raamatupidamise-reeglid.md) koos teadaolevate piirangutega
+[docs/raamatupidamise-reeglid.md](docs/raamatupidamise-reeglid.md) koos teadaolevate piirangutega
 (nt kreeditarved, sõiduauto 50% KM, riigipühad). Deklaratsioonide õigsuse eest vastutab ettevõte:
 kontrolli tulemusi enne esitamist ja küsi kahtluse korral raamatupidajalt.
 

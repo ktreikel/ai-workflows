@@ -15,7 +15,7 @@ namespace InvoiceApp.Services;
 /// <summary>
 /// Gmaili ühendus ühe ettevõtte jaoks.
 ///
-/// Iga kasutaja loob OMA Google Cloudi projekti ja Desktop OAuth clienti (docs/02) ning laeb selle JSON-i
+/// Iga kasutaja loob OMA Google Cloudi projekti ja Desktop OAuth clienti (docs/arved-postist.md) ning laeb selle JSON-i
 /// seadetesse. Nii on rakendus Google'i jaoks „sinu enda rakendus“ – ei vaja Google'i kontrolli ega auditit.
 ///
 /// Voog: /google/connect → Google'i sisselogimine → /google/callback?code=… → token krüpteeritult andmebaasi.

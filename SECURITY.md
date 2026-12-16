@@ -25,7 +25,7 @@ Kui AI-d ei soovi kasutada, loe e-arveid (XML) – need loeb kood ilma AI-ta –
   Windowsis DPAPI-ga kaitstud võti).
 - Saladused ei kuulu reposse: `.gitignore` välistab `invoice-collector.json`, `secrets/`, `.env` ja `App_Data/`.
 - Rakendus ei logi võtmeid ega arvete sisu.
-- e-arveldaja võtmele anna ainult vajalikud õigused (vt [docs/06-e-arveldaja.md](docs/06-e-arveldaja.md)).
+- e-arveldaja võtmele anna ainult vajalikud õigused (vt [docs/e-arveldaja.md](docs/e-arveldaja.md)).
 
 ## Pahatahtlik sisu
 

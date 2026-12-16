@@ -1,4 +1,4 @@
-# Etapp 4 – Arvete rakendus (Blazor + SQLite), allalaaditav programm
+# Rakendus: ülesehitus (Blazor + SQLite) ja allalaaditav programm
 
 Rakendus kasutab sama loogikat mis käsurida (`InvoiceCollector`: Claude loeb, kood otsustab, käibemaksu reeglid).
 Kasutajaliides on brauseris ja andmed on SQLite'i failis kasutaja arvutis.
@@ -125,30 +125,14 @@ ja inimene kinnitab niikuinii iga arve.
 
 | Teema | Miks |
 |---|---|
-| **Gmaili import** (järgmine etapp) | Iga kliendi Gmail läbi veebi-OAuthi, token krüpteeritult andmebaasis |
+| **Gmaili import**  | Iga kliendi Gmail läbi veebi-OAuthi, token krüpteeritult andmebaasis |
 | **Google'i kontroll** | `gmail.readonly` on Google'i „restricted“ scope. Teiste inimeste postkastide jaoks on vaja Google'i läbivaatust ja **iga-aastast turvaauditit (CASA)**. Alternatiiv: igale kliendile oma sisend-e-posti aadress (arved+firma@…), kuhu ta arved edasi saadab. Siis Gmaili õigusi pole vaja |
 | Tellimused | Stripe: paketid, prooviperiood, arveldus |
 | Mitu kasutajat firmas | liikmesus + rollid (omanik, raamatupidaja) |
 | Andmekaitse (GDPR) | privaatsustingimused, andmetöötluse leping (DPA), andmete kustutamine soovi korral, Anthropic alamtöötlejana |
 | Majutus | server, PostgreSQL (EF Core'iga vahetatav), failid objektisalvestuses, varukoopiad |
 | KMD fail | XML e-MTA jaoks (ootab Maksuameti skeemifaile), aprillist 2027 XBRL GL |
-| Valuutakurss | EKP kurss USD-arvetele (harjutus 3.2) |
-
-## Harjutused
-
-### 🧩 4.1 Migratsioon
-Ava `Data/Migrations/*_Algus.cs` ja leia sealt: unikaalne indeks `(OrganizationId, Sha256)`,
-`Data_`-eesliitega veerud (omatud tüüp) ja `INTEGER` tüüpi `UploadedAt` (DateTimeOffseti konverter).
-Seejärel lisa `Document`-ile väli (nt `string? Comment`), tee migratsioon ja vaata, mida see genereeris.
-
-### 🧩 4.2 Summade kontroll serveris
-Dokumendi lehel on hoiatus „Ilma KM-ta + KM ≠ kokku“, aga see on ainult kasutajaliideses.
-Lisa sama kontroll `DocumentService.ConfirmAsync`-i: kinnitamine ebaõnnestub, kui summad ei klapi (± 0,02).
-Kirjuta test. Mõtle: miks ei piisa kontrollist ainult brauseris?
-
-### 🧩 4.3 Varukoopia nupp
-Lisa seadete lehele nupp „Laadi alla varukoopia“: zip-fail, milles on `arved.db` ja kaust `files`.
-Mõtle järele: miks ei tohiks krüpteerimisvõtmeid (`keys`) samasse faili panna?
+| Valuutakurss | EKP kurss USD-arvetele |
 
 ## Valuuta, Outlook ja kiri raamatupidajale
 

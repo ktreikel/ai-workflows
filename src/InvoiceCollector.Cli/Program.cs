@@ -325,7 +325,7 @@ static Dictionary<string, string?> ParseOptions(string[] args)
 static string FindRepoRoot()
 {
     var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
-    while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AiWorkflows.slnx")))
+    while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Arved.slnx")))
         dir = dir.Parent;
     return dir?.FullName ?? Directory.GetCurrentDirectory();
 }

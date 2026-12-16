@@ -27,7 +27,7 @@ public sealed class GmailClient(GmailService service) : IMailSource, IDraftWrite
     {
         if (!File.Exists(clientSecretsPath))
             throw new FileNotFoundException(
-                $"Google'i OAuth faili ei leitud: {clientSecretsPath}. Vaata docs/02-arved-gmailist.md, „Google'i seadistus“.");
+                $"Google'i OAuth faili ei leitud: {clientSecretsPath}. Vaata docs/arved-postist.md, „Google'i seadistus“.");
 
         await using var stream = File.OpenRead(clientSecretsPath);
         var secrets = (await GoogleClientSecrets.FromStreamAsync(stream, cancellationToken)).Secrets;

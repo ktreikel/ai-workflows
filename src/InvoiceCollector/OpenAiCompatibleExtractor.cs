@@ -102,7 +102,7 @@ public sealed class OpenAiCompatibleExtractor(HttpClient http, OpenAiOptions opt
         }
         else
         {
-            // Dokumendi tekst XML-sildi sees ja kodeeritult – sama prompt injection'i kaitse nagu 1. etapis.
+            // Dokumendi tekst XML-sildi sees ja kodeeritult – prompt injection'i kaitse.
             var pdfText = ExtractText(document.Data);
             userContent = $"{context}\n\n<document>\n{Escape(pdfText)}\n</document>";
         }

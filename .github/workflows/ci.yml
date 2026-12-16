@@ -8,8 +8,6 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v7
 
@@ -18,16 +16,10 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        run: dotnet restore AiWorkflows.slnx
+        run: dotnet restore Arved.slnx
 
       - name: Build
-        run: dotnet build AiWorkflows.slnx --no-restore -c Release
+        run: dotnet build Arved.slnx --no-restore -c Release
 
       - name: Test
-        run: dotnet test AiWorkflows.slnx --no-build -c Release --logger "console;verbosity=normal"
-
-      # Eval päris mudeliga jookseb ainult siis, kui repos on ANTHROPIC_API_KEY secret.
-      # Vt docs/01-struktureeritud-valjund.md, „CI-s eval“.
-      - name: Eval (Claude)
-        if: ${{ env.ANTHROPIC_API_KEY != '' }}
-        run: dotnet run --project src/EmailTriage.Cli -c Release --no-build -- eval
+        run: dotnet test Arved.slnx --no-build -c Release --logger "console;verbosity=normal"

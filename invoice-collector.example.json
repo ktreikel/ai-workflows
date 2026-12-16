@@ -5,7 +5,7 @@
     "name": "Bilderman grupp OÜ",
     "regCode": "14827364"
   },
-  // Google Cloud Console'ist alla laaditud OAuth kliendi fail (Desktop app). Vt docs/02.
+  // Google Cloud Console'ist alla laaditud OAuth kliendi fail (Desktop app). Vt docs/arved-postist.md.
   "googleClientSecrets": "secrets/google-client.json",
   // Siia salvestatakse sisselogimise token. Sama tundlik kui parool.
   "googleTokenDirectory": "secrets/google-token"

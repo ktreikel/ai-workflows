@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <Using Include="AiWorkflows" />
+    <Using Include="Arved.Core" />
     <Using Include="InvoiceCollector" />
     <Using Include="InvoiceCollector.Bank" />
     <Using Include="InvoiceCollector.Payroll" />

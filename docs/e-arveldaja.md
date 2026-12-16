@@ -1,4 +1,4 @@
-# 6. e-arveldaja: rakendus automatiseerib, riik peab raamatupidamist
+# e-arveldaja: rakendus automatiseerib, riik peab raamatupidamist
 
 Eesmärk: mikro- ja väikeettevõtja teeb raamatupidamise ise. Rakendus teeb tüütu töö (arved postist, pangaread,
 kontrollid), **RIK-i e-arveldaja** on pearaamat, majandusaasta aruanne ja (2027) andmepõhine KMD. Vormingute

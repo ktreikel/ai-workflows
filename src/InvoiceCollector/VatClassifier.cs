@@ -135,9 +135,8 @@ public static class VatClassifier
             return new VatLine(t, country, currency, input, reverse, explanation, attention);
         }
 
-        // 🧩 HARJUTUS 3.1 (docs/03): sõiduautoga seotud kuludelt (kütus, remont, liising)
-        // on sisendkäibemaksu mahaarvamine üldjuhul 50%. Mudel peab selleks lugema uue fakti
-        // (lisa InvoiceExtraction'isse väli), reegel tuleb siia ja test VatClassifierTests'i.
+        // Teadaolev piirang: sõiduautoga seotud kuludelt (kütus, remont, liising) on sisendkäibemaksu
+        // mahaarvamine üldjuhul 50%. Selleks on vaja uut fakti arvelt (InvoiceExtraction) ja reeglit siia.
     }
 
     /// <summary>Riik mudeli vastusest; kui puudub, siis KMKR numbri eesliitest (EL → GR).</summary>
