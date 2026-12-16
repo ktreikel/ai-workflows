@@ -102,6 +102,16 @@ public sealed record MonthClose(Period Period, IReadOnlyList<CheckItem> Items, I
                 payments.Add(new TaxPayment("Tulu- ja sotsiaalmaks (TSD)", tsd.Total, tsd.DueDate));
         }
 
+        // 7. e-arveldaja (kui ühendatud): kõik kinnitatud on raamatupidamises
+        if (org.EArveldajaConnectedAs is not null)
+        {
+            var unsentDocs = confirmed.Count(d => d.Direction == InvoiceDirection.Purchase && (d.EArveldajaId is null || d.EArveldajaError is not null));
+            var unsentBank = bank.Count(t => t.Confirmed && (t.EArveldajaId is null || t.EArveldajaError is not null));
+            items.Add(unsentDocs + unsentBank == 0
+                ? new(CheckState.Done, "e-arveldaja", "Kinnitatud ostuarved ja pangaread on e-arveldajas.", $"earveldaja/{p.Key}")
+                : new(CheckState.Todo, "e-arveldaja", $"Saatmata: {unsentDocs} ostuarvet, {unsentBank} pangarida.", $"earveldaja/{p.Key}"));
+        }
+
         return new MonthClose(p, items, payments.OrderBy(x => x.Due).ToList());
     }
 

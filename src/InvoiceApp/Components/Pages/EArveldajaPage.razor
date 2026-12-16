@@ -1,0 +1,261 @@
+@page "/earveldaja/{Key}"
+@attribute [Authorize]
+@inherits OrgComponentBase
+@using System.Globalization
+@using InvoiceCollector.EArveldaja
+@inject EArveldajaService EArveldaja
+@inject DocumentService Documents
+@inject BankService Bank
+@inject OrganizationSettings Settings
+
+<PageTitle>e-arveldaja @(period?.DisplayName) – Arved</PageTitle>
+
+@if (period is null)
+{
+    <h1>Sellist kuud ei leitud</h1>
+}
+else
+{
+    <header class="page-head month-nav">
+        <a class="step" href="@($"earveldaja/{Shift(-1).Key}")" aria-label="@($"Eelmine: {Shift(-1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+        <h1>e-arveldaja · @period.DisplayName</h1>
+        <a class="step" href="@($"earveldaja/{Shift(1).Key}")" aria-label="@($"Järgmine: {Shift(1).DisplayName}")"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
+    </header>
+
+    @if (connectedAs is null)
+    {
+        <p class="empty">e-arveldaja pole ühendatud. Lisa API võti lehel <a href="seaded#e-arveldaja">Seaded</a>.</p>
+    }
+    else
+    {
+        <p class="lede">Ühendatud: @(demo ? "demokeskkond" : "päris e-arveldaja") (@connectedAs). Saadetakse ainult kinnitatud arved ja pangaread – iga asi üks kord.</p>
+        @if (message is not null)
+        {
+            <p class="notice @(ok ? "good" : "bad")">@message</p>
+        }
+        @if (catalogError is not null)
+        {
+            <p class="notice bad">@catalogError</p>
+        }
+
+        <section class="sheet">
+            <h2>Ostuarved <span class="count">@purchases.Count kinnitatud</span></h2>
+            @if (purchases.Count == 0)
+            {
+                <p class="empty">Selle kuu kinnitatud ostuarveid pole. <a href="@($"kuu/{period.Key}")">Kuu leht</a></p>
+            }
+            else
+            {
+                <p class="muted small">Vali iga tarnija jaoks üks kord, mis kuluga on tegu. Järgmised sama tarnija arved lähevad sinna ise.</p>
+                <table class="ledger">
+                    <thead><tr><th class="mark"></th><th>Tarnija ja arve</th><th>Kulu (ostuartikkel)</th><th class="num">Summa</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in purchases)
+                        {
+                            var key = EArveldajaService.SupplierKey(d);
+                            var cost = costs.GetValueOrDefault(key);
+                            var treatment = d.Vat().Treatment;
+                            <tr class="@(d.EArveldajaError is not null ? "flag" : d.EArveldajaId is not null ? "done" : "")">
+                                <td class="mark"><span class="stamp @(d.EArveldajaId is not null && d.EArveldajaError is null ? "confirmed" : d.EArveldajaError is not null ? "failed" : "needsreview")">@(d.EArveldajaId is { } id && d.EArveldajaError is null ? $"nr {id}" : d.EArveldajaError is not null ? "viga" : "saatmata")</span></td>
+                                <td>
+                                    <strong>@d.Data.SupplierName</strong> <span class="why">@d.Data.InvoiceNumber · @d.Data.InvoiceDate?.ToString("dd.MM") · @d.Vat().Explanation</span>
+                                    @if (d.EArveldajaError is not null) { <span class="why bad-text">@d.EArveldajaError</span> }
+                                </td>
+                                <td>
+                                    @if (catalog is not null && d.EArveldajaId is null)
+                                    {
+                                        <select aria-label="@($"Kulu: {d.Data.SupplierName}")" value="@(cost?.PurchaseArticleId.ToString() ?? "")" @onchange="e => SetCostAsync(d, e.Value?.ToString(), cost?.ReverseChargeGoods ?? false)">
+                                            <option value="">— vali —</option>
+                                            @foreach (var a in catalog.Articles)
+                                            {
+                                                <option value="@a.Id">@a.NameEst (@a.AccountsId)</option>
+                                            }
+                                        </select>
+                                        @if (treatment is VatTreatment.EuReverseCharge && cost is not null)
+                                        {
+                                            <label class="check small"><input type="checkbox" checked="@cost.ReverseChargeGoods" @onchange="e => SetCostAsync(d, cost.PurchaseArticleId.ToString(), e.Value is true)" /> kaup (mitte teenus)</label>
+                                        }
+                                    }
+                                    else if (cost is not null)
+                                    {
+                                        <span>@(catalog?.Articles.FirstOrDefault(a => a.Id == cost.PurchaseArticleId)?.NameEst ?? $"artikkel {cost.PurchaseArticleId}")</span>
+                                    }
+                                </td>
+                                <td class="num">@d.Data.TotalAmount?.ToString("N2", Et) <small>@(d.Data.Currency is "EUR" or null ? "" : d.Data.Currency)</small></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="actions"><button type="button" class="btn primary" @onclick="SendPurchasesAsync" disabled="@busy">@(busy ? "Saadan…" : "Saada ostuarved e-arveldajasse")</button></p>
+            }
+        </section>
+
+        <section class="sheet">
+            <h2>Pangaread <span class="count">@bank.Count kinnitatud</span></h2>
+            @if (bank.Count == 0)
+            {
+                <p class="empty">Selle kuu kinnitatud pangaridu pole. <a href="@($"pank/{period.Key}")">Pank</a></p>
+            }
+            else
+            {
+                <table class="ledger">
+                    <thead><tr><th class="mark"></th><th>Kuupäev ja teine pool</th><th>Seotakse</th><th class="num">Summa</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in bank)
+                        {
+                            var (dist, problem) = EArveldajaService.Distribution(t, docs, kindAccounts);
+                            <tr class="@(t.EArveldajaError is not null ? "flag" : t.EArveldajaId is not null ? "done" : "")">
+                                <td class="mark"><span class="stamp @(t.EArveldajaId is not null && t.EArveldajaError is null ? "confirmed" : t.EArveldajaError is not null || problem is not null ? "failed" : "needsreview")">@(t.EArveldajaId is { } id && t.EArveldajaError is null ? $"nr {id}" : t.EArveldajaError is not null ? "viga" : problem is not null ? "ootab" : "saatmata")</span></td>
+                                <td>@t.BookingDate.ToString("dd.MM") <strong>@(t.CounterpartyName ?? t.Description)</strong> <span class="why">@BankService.Label(t.Kind)</span>
+                                    @if ((t.EArveldajaError ?? (t.EArveldajaId is null ? problem : null)) is { } why) { <span class="why bad-text">@why</span> }</td>
+                                <td>@(dist is null ? "—" : dist.RelatedTable switch { "purchase_invoices" => $"ostuarve nr {dist.RelatedId}", "sale_invoices" => $"müügiarve nr {dist.RelatedId}", _ => $"konto {AccountLabel(dist.RelatedId)}" })</td>
+                                <td class="num">@(t.Amount > 0 ? "+" : "−")@Math.Abs(t.Amount).ToString("N2", Et)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="actions"><button type="button" class="btn primary" @onclick="SendBankAsync" disabled="@busy">@(busy ? "Saadan…" : "Saada pangaread e-arveldajasse")</button></p>
+            }
+
+            @if (catalog is not null)
+            {
+                <details class="kind-accounts" open="@(bank.Any(t => t.EArveldajaId is null && EArveldajaService.AccountKinds.Contains(t.Kind) && !kindAccounts.ContainsKey(t.Kind)))">
+                    <summary>Kontod pangarea liigi järgi</summary>
+                    <p class="muted small">Arveteta pangaread (maksud, pangatasu, palk, dividend, omaniku laen…) kirjendatakse nendele kontodele. Soovitus on Eesti standardkontoplaani järgi – kontrolli või küsi raamatupidajalt.</p>
+                    <div class="kind-grid">
+                        @foreach (var k in EArveldajaService.AccountKinds)
+                        {
+                            var current = kindAccounts.TryGetValue(k, out var acc) ? acc : (int?)null;
+                            var suggested = EArveldajaService.SuggestAccount(k, catalog.Accounts);
+                            <label>@BankService.Label(k)
+                                <select value="@(current?.ToString() ?? "")" @onchange="e => SetKindAsync(k, e.Value?.ToString())">
+                                    <option value="">— @(suggested is { } s ? $"soovitus: {AccountLabel(s)}" : "vali") —</option>
+                                    @foreach (var a in catalog.Accounts)
+                                    {
+                                        <option value="@a.Id">@a.Label</option>
+                                    }
+                                </select>
+                                @if (current is null && suggested is { } sg)
+                                {
+                                    <button type="button" class="link small" @onclick="() => SetKindAsync(k, sg.ToString())">Kasuta soovitust</button>
+                                }
+                            </label>
+                        }
+                    </div>
+                </details>
+            }
+        </section>
+
+        <p class="aside">Müügiarved koosta e-arveldajas – sealt saad saata ka e-arve. Palgaarvestuse kanded ja KMD tee samuti e-arveldajas; selle rakenduse TSD leht aitab numbreid kontrollida.</p>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
+
+    [Parameter] public string Key { get; set; } = "";
+
+    private Period? period;
+    private string? connectedAs, message, catalogError;
+    private bool demo, busy, ok;
+    private EArveldajaCatalog? catalog;
+    private List<Document> purchases = [];
+    private List<BankTransaction> bank = [];
+    private Dictionary<Guid, Document> docs = [];
+    private Dictionary<string, SupplierCost> costs = [];
+    private Dictionary<BankKind, int> kindAccounts = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { period = Period.Parse(Key); }
+        catch (FormatException) { period = null; return; }
+        message = null;
+        await LoadAsync(refreshCatalog: false);
+    }
+
+    private async Task LoadAsync(bool refreshCatalog)
+    {
+        var orgId = await OrganizationIdAsync();
+        var org = await Settings.GetAsync(orgId);
+        connectedAs = org?.EArveldajaConnectedAs;
+        demo = org?.EArveldajaDemo ?? true;
+        if (connectedAs is null)
+            return;
+
+        var all = await Documents.ListAsync(orgId, period!);
+        purchases = all.Where(d => d.Status == DocumentStatus.Confirmed && d.Direction == InvoiceDirection.Purchase).ToList();
+        bank = (await Bank.ListAsync(orgId, period!)).Where(t => t.Confirmed).ToList();
+        var linked = bank.Where(t => t.DocumentId is not null).Select(t => t.DocumentId!.Value).ToHashSet();
+        docs = all.Where(d => linked.Contains(d.Id)).ToDictionary(d => d.Id);
+        foreach (var id in linked.Where(id => !docs.ContainsKey(id)))
+        {
+            if (await Documents.GetAsync(orgId, id) is { } d)
+                docs[id] = d;
+        }
+        costs = await EArveldaja.SupplierCostsAsync(orgId);
+        kindAccounts = await EArveldaja.KindAccountsAsync(orgId);
+        try
+        {
+            catalog = await EArveldaja.CatalogAsync(orgId, refreshCatalog);
+            catalogError = null;
+        }
+        catch (Exception ex) when (ex is InvoiceCollector.EArveldaja.EArveldajaException or HttpRequestException or TaskCanceledException)
+        {
+            catalogError = $"Kontoplaani ei saanud e-arveldajast: {ex.Message}";
+        }
+    }
+
+    private async Task SetCostAsync(Document d, string? articleId, bool goods)
+    {
+        if (!int.TryParse(articleId, out var id))
+            return;
+        try
+        {
+            await EArveldaja.SetSupplierCostAsync(await OrganizationIdAsync(), d, id, goods);
+            costs = await EArveldaja.SupplierCostsAsync(await OrganizationIdAsync());
+        }
+        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+    }
+
+    private async Task SetKindAsync(BankKind kind, string? accountId)
+    {
+        await EArveldaja.SetKindAccountAsync(await OrganizationIdAsync(), kind, int.TryParse(accountId, out var id) ? id : null);
+        kindAccounts = await EArveldaja.KindAccountsAsync(await OrganizationIdAsync());
+    }
+
+    private async Task SendPurchasesAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        await SendAsync(() => EArveldaja.SendPurchasesAsync(orgId, period!), "ostuarvet");
+    }
+
+    private async Task SendBankAsync()
+    {
+        var orgId = await OrganizationIdAsync();
+        await SendAsync(() => EArveldaja.SendBankAsync(orgId, period!), "pangarida");
+    }
+
+    private async Task SendAsync(Func<Task<SendResult>> send, string what)
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            var r = await send();
+            ok = r.Failed == 0;
+            message = $"Saadetud {r.Sent} {what}." + (r.Failed > 0 ? $" {r.Failed} jäi saatmata – põhjus on rea juures." : "")
+                      + (r.Messages.Count > 0 && r.Sent + r.Failed == 0 ? " " + string.Join(" ", r.Messages) : "");
+        }
+        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
+        finally { busy = false; }
+        await LoadAsync(refreshCatalog: false);
+    }
+
+    private string AccountLabel(int id) => catalog?.Accounts.FirstOrDefault(a => a.Id == id)?.Label ?? id.ToString();
+
+    private Period Shift(int months)
+    {
+        var d = period!.From.AddMonths(months);
+        return Period.Month(d.Year, d.Month);
+    }
+}

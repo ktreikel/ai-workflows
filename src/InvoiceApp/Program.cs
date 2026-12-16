@@ -75,6 +75,8 @@ builder.Services.AddSingleton<MicrosoftConnection>();
 builder.Services.AddSingleton<MonthMail>();
 builder.Services.AddSingleton<BankService>();
 builder.Services.AddSingleton<PayrollService>();
+builder.Services.AddHttpClient(EArveldajaService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddSingleton<EArveldajaService>();
 builder.Services.AddHostedService<ExtractionWorker>();
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

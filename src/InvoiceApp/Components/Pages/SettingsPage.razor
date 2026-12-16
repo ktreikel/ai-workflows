@@ -4,6 +4,7 @@
 @using System.ComponentModel.DataAnnotations
 @inject OrganizationSettings Settings
 @inject IExtractorFactory Extractors
+@inject EArveldajaService EArveldaja
 
 <PageTitle>Seaded – Arved</PageTitle>
 
@@ -108,6 +109,35 @@
             <p class="notice good">@companyMessage</p>
         }
     </section>
+
+    <section class="sheet" id="e-arveldaja">
+        <h2>e-arveldaja</h2>
+        <p class="muted">Raamatupidamine (pearaamat, majandusaasta aruanne, KMD) käib RIK-i e-arveldajas. See rakendus saadab sinna kinnitatud ostuarved koos PDF-iga ja pangaread seotuna arvete või kontodega – sina vaatad üle ja kinnitad.</p>
+        @if (org?.EArveldajaConnectedAs is { } who)
+        {
+            <p class="notice good">Ühendatud: @(org.EArveldajaDemo ? "demokeskkond" : "päris e-arveldaja") (@who).
+                <button type="button" class="link" @onclick="DisconnectEArveldajaAsync">Katkesta ühendus</button></p>
+        }
+        <ol class="steps small">
+            <li>Logi sisse <b>e-arveldaja.rik.ee</b> (demo: <b>demo-rmp.rik.ee</b>).</li>
+            <li>Seadistused → Üldised seadistused → API: loo uus võti.</li>
+            <li>Kopeeri siia võtme id, avalik võti ja parool. Parool näidatakse e-arveldajas ainult üks kord.</li>
+        </ol>
+        <form class="invoice-form" @onsubmit="ConnectEArveldajaAsync">
+            <div class="row">
+                <label>API võtme id <input @bind="eaKeyId" autocomplete="off" spellcheck="false" /></label>
+                <label>Avalik võti <input @bind="eaPublic" autocomplete="off" spellcheck="false" /></label>
+                <label>Parool <input type="password" @bind="eaPassword" autocomplete="new-password" /></label>
+            </div>
+            <label class="check"><input type="checkbox" @bind="eaDemo" /> Demokeskkond (proovimiseks – päris raamatupidamist ei muuda)</label>
+            <div class="actions"><button type="submit" class="btn primary" disabled="@eaBusy">@(eaBusy ? "Kontrollin…" : "Salvesta ja kontrolli")</button></div>
+        </form>
+        <p class="aside">Võti hoitakse krüpteeritult ainult sinu arvutis. Kümme vigast katset viie minutiga blokeerib e-arveldajas ajutiselt sinu IP-aadressi.</p>
+        @if (eaMessage is not null)
+        {
+            <p class="notice @(eaOk ? "good" : "bad")">@eaMessage</p>
+        }
+    </section>
 }
 
 @code {
@@ -117,6 +147,8 @@
     private string? model, baseUrl, newKey;
     private string? keyMessage, companyMessage, providerMessage, testResult;
     private bool providerError, testing, testOk;
+    private string? eaKeyId, eaPublic, eaPassword, eaMessage;
+    private bool eaDemo = true, eaBusy, eaOk;
 
     private string? CurrentKeyHint => provider == AiProvider.Claude ? org?.AnthropicApiKeyHint : org?.OpenAiApiKeyHint;
     private string ModelPlaceholder => provider switch
@@ -255,5 +287,27 @@
 
         [StringLength(20)]
         public string? VatNumber { get; set; }
+    }
+
+    private async Task ConnectEArveldajaAsync()
+    {
+        eaBusy = true;
+        eaMessage = null;
+        try
+        {
+            var who = await EArveldaja.ConnectAsync(org!.Id, new InvoiceCollector.EArveldaja.EArveldajaKey(eaKeyId ?? "", eaPublic ?? "", eaPassword ?? ""), eaDemo);
+            (eaOk, eaMessage) = (true, $"Ühendus töötab ({who}).");
+            (eaKeyId, eaPublic, eaPassword) = (null, null, null);
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex) { (eaOk, eaMessage) = (false, ex.Message); }
+        finally { eaBusy = false; }
+    }
+
+    private async Task DisconnectEArveldajaAsync()
+    {
+        await EArveldaja.DisconnectAsync(org!.Id);
+        (eaOk, eaMessage) = (true, "Ühendus katkestatud ja võti kustutatud.");
+        await LoadAsync();
     }
 }

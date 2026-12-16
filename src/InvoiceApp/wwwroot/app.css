@@ -300,3 +300,12 @@ ul.findings li.warn { border-color: var(--amber); }
   ol.checklist li { grid-template-columns: 1.6rem minmax(0, 1fr); }
   ol.checklist li > span:not(.tick), ol.checklist li > a { grid-column: 2; }
 }
+
+/* ── e-arveldaja ── */
+.bad-text { color: var(--margin); }
+.warn-text { color: var(--amber); }
+details.kind-accounts { margin-top: 1.5rem; border-top: 1px solid var(--rule); padding-top: .75rem; }
+details.kind-accounts summary { cursor: pointer; font-weight: 620; }
+.kind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .75rem 1.25rem; margin-top: .75rem; }
+.kind-grid label { display: grid; gap: .25rem; }
+.kind-grid select { max-width: 100%; }

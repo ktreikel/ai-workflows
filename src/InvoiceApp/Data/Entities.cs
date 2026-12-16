@@ -63,6 +63,14 @@ public sealed class Organization
     /// <summary>Ettemaksukonto viitenumber (e-MTA → Maksukonto). Näidatakse maksude tasumise juhises.</summary>
     public string? TaxReferenceNumber { get; set; }
 
+    /// <summary>e-arveldaja API võti (id, avalik võti, parool) krüpteeritult JSON-ina.</summary>
+    public string? EArveldajaKeyProtected { get; set; }
+    public bool EArveldajaDemo { get; set; } = true;
+    /// <summary>Millise ettevõttega ühendus on (KMKR või „demo“) – kasutajale näitamiseks.</summary>
+    public string? EArveldajaConnectedAs { get; set; }
+    /// <summary>Pangarea liik → e-arveldaja konto (JSON), nt {"TaxPayment":1516}.</summary>
+    public string? EArveldajaKindAccountsJson { get; set; }
+
     public CompanyIdentity ToIdentity() => new(Name, RegCode, VatNumber);
 }
 
@@ -112,6 +120,10 @@ public enum DocumentSource { Upload, Gmail, Outlook }
 /// <summary>Üks PDF ja sellest loetud (ning inimese parandatud) andmed.</summary>
 public sealed class Document
 {
+    /// <summary>e-arveldaja ostuarve id, kui saadetud.</summary>
+    public int? EArveldajaId { get; set; }
+    public string? EArveldajaError { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OrganizationId { get; set; }
 
@@ -209,6 +221,10 @@ public sealed class InvoiceData
 /// </summary>
 public sealed class BankTransaction
 {
+    /// <summary>e-arveldaja tehingu id, kui saadetud.</summary>
+    public int? EArveldajaId { get; set; }
+    public string? EArveldajaError { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OrganizationId { get; set; }
 
@@ -285,4 +301,18 @@ public sealed class Trip
     public decimal Kilometres { get; set; }
     public int? OdometerStart { get; set; }
     public int? OdometerEnd { get; set; }
+}
+
+/// <summary>Tarnija → e-arveldaja ostuartikkel ja kulukonto. Valitakse üks kord, edaspidi läheb arve ise õigesse kohta.</summary>
+public sealed class SupplierCost
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    /// <summary>Registrikood või normaliseeritud nimi.</summary>
+    public required string SupplierKey { get; set; }
+    public required string SupplierName { get; set; }
+    public int PurchaseArticleId { get; set; }
+    public int AccountId { get; set; }
+    /// <summary>Pöördmaksustamisel: kaup (true) või teenus (false).</summary>
+    public bool ReverseChargeGoods { get; set; }
 }

@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Person> People => Set<Person>();
     public DbSet<PayrollEntry> Payroll => Set<PayrollEntry>();
     public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<SupplierCost> SupplierCosts => Set<SupplierCost>();
 
     /// <summary>
     /// SQLite ei oska DateTimeOffset'i järgi sorteerida ega võrrelda. Salvestame selle arvuna
@@ -49,6 +50,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.MicrosoftTokenProtected).HasMaxLength(8000);
             e.Property(x => x.MicrosoftAccountEmail).HasMaxLength(320);
             e.Property(x => x.TaxReferenceNumber).HasMaxLength(30);
+            e.Property(x => x.EArveldajaKeyProtected).HasMaxLength(2000);
+            e.Property(x => x.EArveldajaConnectedAs).HasMaxLength(100);
+            e.Property(x => x.EArveldajaKindAccountsJson).HasMaxLength(2000);
         });
 
         builder.Entity<BankTransaction>(e =>
@@ -68,6 +72,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.ForPeriod).HasMaxLength(7);
             e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.EArveldajaError).HasMaxLength(500);
+        });
+
+        builder.Entity<SupplierCost>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OrganizationId, x.SupplierKey }).IsUnique();
+            e.Property(x => x.SupplierKey).HasMaxLength(200);
+            e.Property(x => x.SupplierName).HasMaxLength(200);
         });
 
         builder.Entity<Person>(e =>
@@ -122,6 +135,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         builder.Entity<Document>(e =>
         {
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.EArveldajaError).HasMaxLength(500);
 
             // Sama fail ühe organisatsiooni sees ainult üks kord (duplikaatide kaitse andmebaasi tasemel).
             e.HasIndex(x => new { x.OrganizationId, x.Sha256 }).IsUnique();
