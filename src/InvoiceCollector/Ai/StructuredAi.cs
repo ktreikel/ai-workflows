@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Anthropic;
 using Anthropic.Helpers;
 using Anthropic.Models.Messages;
+using Anthropic.Services;
 
 namespace InvoiceCollector.Ai;
 
