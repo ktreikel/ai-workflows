@@ -40,7 +40,7 @@ public sealed class EArveldajaService(
     [
         BankKind.TaxPayment, BankKind.BankFee, BankKind.Salary, BankKind.Dividend, BankKind.ExpenseReimbursement,
         BankKind.Mileage, BankKind.OwnerAccount, BankKind.PrivateOwed, BankKind.FringeBenefit,
-        BankKind.ExpenseWithoutInvoice, BankKind.OtherIncome,
+        BankKind.ExpenseWithoutInvoice, BankKind.OtherIncome, BankKind.Interest, BankKind.Refund,
     ];
 
     // ── Ühendus ───────────────────────────────────────────────────────────────
@@ -219,6 +219,7 @@ public sealed class EArveldajaService(
             BankKind.OwnerAccount or BankKind.ExpenseReimbursement or BankKind.Mileage => ById(2110) ?? ByName("omanik"),
             BankKind.BankFee => ByName("pangateenus") ?? ByName("panga", "kulu"),
             BankKind.Salary => ByName("tootasu", "volg") ?? ByName("volad", "tootajatele"),
+            BankKind.Interest => ByName("intressitulu") ?? ByName("intressi", "tulu"),
             _ => null,
         };
     }
@@ -242,6 +243,9 @@ public sealed class EArveldajaService(
             return new SendResult(0, 0, ["Saata pole midagi: kõik kinnitatud ostuarved on juba e-arveldajas."]);
 
         var costs = await db.SupplierCosts.AsNoTracking().Where(s => s.OrganizationId == organizationId).ToDictionaryAsync(s => s.SupplierKey, ct);
+        var articles = docs.Any(d => d.PurchaseArticleId is not null || d.Lines.Any(l => l.PurchaseArticleId is not null))
+            ? (await CatalogAsync(organizationId, ct: ct))?.Articles ?? []
+            : [];
         List<EClient>? suppliers = null;
         int sent = 0, failed = 0;
         var messages = new List<string>();
@@ -249,9 +253,10 @@ public sealed class EArveldajaService(
         foreach (var doc in docs)
         {
             var label = $"{doc.Data.SupplierName} {doc.Data.InvoiceNumber}";
-            if (!costs.TryGetValue(SupplierKey(doc), out var cost))
+            var (lines, cost, costProblem) = CostsOf(doc, costs.GetValueOrDefault(SupplierKey(doc)), articles);
+            if (costProblem is not null)
             {
-                doc.EArveldajaError = "Vali kulukonto (ostuartikkel).";
+                doc.EArveldajaError = costProblem;
                 failed++;
                 continue;
             }
@@ -264,9 +269,10 @@ public sealed class EArveldajaService(
                     doc.Data.InvoiceDate ?? doc.AccountingDate, doc.AccountingDate,
                     doc.Data.Currency ?? "EUR", doc.EurRate,
                     doc.Data.NetAmount ?? 0, doc.Data.VatAmount ?? 0, doc.Data.TotalAmount ?? 0,
-                    doc.Vat().Treatment, new CostAccount(cost.PurchaseArticleId, cost.AccountId, cost.ReverseChargeGoods),
+                    doc.Vat().Treatment, cost!,
                     CompanyVatRegistered: vatRegistered,
-                    Title: $"{doc.Data.SupplierName} arve {doc.Data.InvoiceNumber}");
+                    Title: $"{doc.Data.SupplierName} arve {doc.Data.InvoiceNumber}",
+                    Lines: lines);
                 var (invoice, refusal) = PurchaseInvoiceMapper.Map(booking);
                 if (invoice is null)
                 {
@@ -295,6 +301,39 @@ public sealed class EArveldajaService(
             await db.SaveChangesAsync(ct);
         }
         return new SendResult(sent, failed, messages);
+    }
+
+    /// <summary>
+    /// Kulukontod: rea oma → arve oma → tarnija vaikimisi. Tagastab read (või null, kui arvet pole jagatud),
+    /// arve põhikonto ja probleemi, kui mõnele reale konto puudub.
+    /// </summary>
+    public static (IReadOnlyList<BookingLine>? Lines, CostAccount? Cost, string? Problem) CostsOf(
+        Document doc, SupplierCost? supplier, IReadOnlyList<EPurchaseArticle> articles)
+    {
+        var goods = supplier?.ReverseChargeGoods ?? false;
+        CostAccount? Article(int id) =>
+            articles.FirstOrDefault(a => a.Id == id) is { AccountsId: { } account } a ? new CostAccount(a.Id, account, goods) : null;
+
+        CostAccount? main = doc.PurchaseArticleId is { } own
+            ? Article(own)
+            : supplier is null ? null : new CostAccount(supplier.PurchaseArticleId, supplier.AccountId, goods);
+        if (doc.PurchaseArticleId is not null && main is null)
+            return (null, null, "Arvele valitud kulukontot e-arveldajas enam pole – vali uus.");
+
+        if (doc.Lines.Count == 0)
+            return main is null ? (null, null, "Vali kulukonto (ostuartikkel).") : (null, main, null);
+
+        var lines = new List<BookingLine>();
+        foreach (var l in doc.Lines.OrderBy(l => l.Position))
+        {
+            var cost = l.PurchaseArticleId is { } id ? Article(id) : main;
+            if (cost is null)
+                return (null, null, l.PurchaseArticleId is null
+                    ? "Vali kulukonto (ostuartikkel) tarnijale või igale reale."
+                    : $"Rea „{l.Description}“ kulukontot e-arveldajas enam pole – vali uus.");
+            lines.Add(new BookingLine(l.Description, l.Net, l.VatRate, l.Vat, cost));
+        }
+        return (lines, main ?? lines[0].Cost, null);
     }
 
     async Task<int> SupplierIdAsync(EArveldajaClient client, List<EClient> suppliers, Document doc, CancellationToken ct)

@@ -133,9 +133,14 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
     /// Muu kuu: nt eelmise kuu arve tuli pärast selle kuu KMD esitamist → sisendkäibemaks arvatakse maha
     /// arve saamise kuul (KMS § 31 lg 9).
     /// </param>
+    /// <param name="lines">Arve read (mitu KM määra või kulukontot). null = jäta senised; tühi = ridu pole.</param>
+    /// <param name="purchaseArticleId">Selle arve kulukonto e-arveldajas; null = tarnija vaikimisi.</param>
     public async Task<Document?> SaveAsync(Guid organizationId, Guid id, InvoiceData data, InvoiceDirection direction,
-        DateOnly? accountingMonth = null, CancellationToken ct = default)
+        DateOnly? accountingMonth = null, IReadOnlyList<DocumentLine>? lines = null, int? purchaseArticleId = null, CancellationToken ct = default)
     {
+        if (lines is { Count: > 0 } && LinesProblem(data, lines) is { } problem)
+            throw new InvalidOperationException(problem);
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var doc = await db.Documents.FirstOrDefaultAsync(d => d.OrganizationId == organizationId && d.Id == id, ct);
         if (doc is null)
@@ -143,13 +148,45 @@ public sealed class DocumentService(IDbContextFactory<AppDbContext> dbFactory, I
 
         doc.Data.CopyFrom(data);
         doc.Direction = direction;
+        doc.PurchaseArticleId = purchaseArticleId;
+        if (lines is not null)
+        {
+            doc.Lines.Clear();
+            doc.Lines.AddRange(lines.Select((l, i) => new DocumentLine
+            {
+                Position = i,
+                Description = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim() is var t && t.Length > 200 ? t[..200] : l.Description.Trim(),
+                Net = l.Net, VatRate = l.VatRate, Vat = l.Vat, PurchaseArticleId = l.PurchaseArticleId,
+            }));
+        }
         await DocumentProcessor.SetRateAsync(doc, rates, ct);
-        var natural = data.InvoiceDate ?? Period.ToTallinnDate(doc.ReceivedAt);
-        doc.AccountingDate = accountingMonth is { } m && (m.Year, m.Month) != (natural.Year, natural.Month)
+        var natural = TaxPointOf(doc, data, direction).Date;
+        doc.AccountingDate = accountingMonth is { } m && !TaxPoint.SameMonth(m, natural)
             ? new DateOnly(m.Year, m.Month, 1)
             : natural;
         await db.SaveChangesAsync(ct);
         return doc;
+    }
+
+    /// <summary>KMD kuupäev reegli järgi (käibe kuupäev, arve kuupäev, hilja saabunud ostuarve).</summary>
+    public static TaxPointResult TaxPointOf(Document doc, InvoiceData data, InvoiceDirection direction) =>
+        TaxPoint.For(direction == InvoiceDirection.Purchase, data.InvoiceDate, data.SupplyDate,
+            Period.ToTallinnDate(doc.ReceivedAt), doc.Source is DocumentSource.Gmail or DocumentSource.Outlook);
+
+    public static readonly decimal[] VatRates = [24m, 22m, 13m, 9m, 5m];
+
+    /// <summary>Miks read ei sobi (null = sobivad): summad peavad klappima arvega sendi pealt.</summary>
+    public static string? LinesProblem(InvoiceData data, IReadOnlyList<DocumentLine> lines)
+    {
+        if (lines.Count > 30)
+            return "Ridu saab olla kuni 30.";
+        if (lines.FirstOrDefault(l => l.VatRate is { } r && !VatRates.Contains(r)) is { } bad)
+            return $"KM määr {bad.VatRate}% pole Eestis kasutusel (24, 22, 13, 9 või 5).";
+        var net = lines.Sum(l => l.Net);
+        var vat = lines.Sum(l => l.Vat);
+        if (net != (data.NetAmount ?? 0) || vat != (data.VatAmount ?? 0))
+            return $"Ridade summa {net:N2} + KM {vat:N2} ei klapi arvega ({data.NetAmount ?? 0:N2} + KM {data.VatAmount ?? 0:N2}).";
+        return null;
     }
 
     /// <summary>Proovi uuesti saada kurss arvetele, millel see puudub (nt võrk oli maas).</summary>
@@ -314,7 +351,15 @@ public sealed class DocumentProcessor(IDbContextFactory<AppDbContext> dbFactory,
 
         doc.Data.CopyFrom(x.ToData());
         doc.Direction = decision.Direction;
-        doc.AccountingDate = date;
+        doc.AccountingDate = DocumentService.TaxPointOf(doc, doc.Data, decision.Direction).Date;
+        // E-arve mitme KM määraga → read määrade kaupa (inimene saab neile kulukonto valida).
+        doc.Lines.Clear();
+        doc.Lines.AddRange(x.VatLines.Select((l, i) => new DocumentLine
+        {
+            Position = i,
+            Description = l.Rate is { } r ? $"KM {r:0.##}%" : "KM-ita",
+            Net = l.Net, VatRate = l.Rate, Vat = l.Vat,
+        }));
         doc.ExtractedJson = JsonSerializer.Serialize(x, Json);
         doc.Model = outcome.Model;
         doc.InputTokens = outcome.Usage.TotalInputTokens;

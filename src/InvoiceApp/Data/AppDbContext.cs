@@ -174,6 +174,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
                 d.Property(x => x.Notes).HasMaxLength(2000);
             });
             e.Navigation(x => x.Data).IsRequired();
+
+            e.OwnsMany(x => x.Lines, l =>
+            {
+                l.ToTable("DocumentLines");
+                l.WithOwner().HasForeignKey("DocumentId");
+                l.Property<int>("Id");
+                l.HasKey("Id");
+                l.Property(x => x.Description).HasMaxLength(200);
+                l.Property(x => x.Net).HasPrecision(18, 2);
+                l.Property(x => x.Vat).HasPrecision(18, 2);
+                l.Property(x => x.VatRate).HasPrecision(5, 2);
+            });
         });
     }
 }

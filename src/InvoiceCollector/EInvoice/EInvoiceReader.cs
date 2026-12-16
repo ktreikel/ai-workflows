@@ -115,6 +115,12 @@ public static class EInvoiceReader
             TotalAmount = Amount(Child(totals, "TaxInclusiveAmount")) ?? Amount(Child(totals, "PayableAmount")),
             ReverseChargeMentioned = root.Descendants().Any(e => e.Name.LocalName == "TaxCategory" && Text(e, "ID") == "AE"),
             Notes = "",
+            SupplyDate = Text(root, "Delivery", "ActualDeliveryDate") ?? Text(root, "InvoicePeriod", "EndDate") ?? "",
+            VatLines = Breakdown(Children(root, "TaxTotal")
+                .FirstOrDefault(t => currency is null || (string?)Child(t, "TaxAmount")?.Attribute("currencyID") == currency)
+                is { } total
+                ? Children(total, "TaxSubtotal").Select(t => (Percent(Text(t, "TaxCategory", "Percent")), Amount(Child(t, "TaxableAmount")), Amount(Child(t, "TaxAmount"))))
+                : []),
         });
     }
 
@@ -153,6 +159,10 @@ public static class EInvoiceReader
             TotalAmount = Amount(Child(sums, "GrandTotalAmount")) ?? Amount(Child(sums, "DuePayableAmount")),
             ReverseChargeMentioned = Children(settlement, "ApplicableTradeTax").Any(t => Text(t, "CategoryCode") == "AE"),
             Notes = "",
+            SupplyDate = CiiDate(Text(transaction, "ApplicableHeaderTradeDelivery", "ActualDeliverySupplyChainEvent", "OccurrenceDateTime", "DateTimeString")
+                                 ?? Text(settlement, "BillingSpecifiedPeriod", "EndDateTime", "DateTimeString")) ?? "",
+            VatLines = Breakdown(Children(settlement, "ApplicableTradeTax")
+                .Select(t => (Percent(Text(t, "RateApplicablePercent")), Amount(Child(t, "BasisAmount")), Amount(Child(t, "CalculatedAmount"))))),
         });
     }
 
@@ -191,6 +201,9 @@ public static class EInvoiceReader
             TotalAmount = Amount(Child(sums, "TotalSum")),
             ReverseChargeMentioned = invoice.Descendants().Any(e => e.Name.LocalName == "CategoryCode" && e.Value.Trim() == "AE"),
             Notes = "",
+            SupplyDate = Text(info, "PeriodEndDate") ?? "",
+            VatLines = Breakdown(Children(sums, "VAT")
+                .Select(v => (Percent(Text(v, "VATRate")), Amount(Child(v, "SumBeforeVAT")), Amount(Child(v, "VATSum"))))),
         });
     }
 
@@ -213,8 +226,28 @@ public static class EInvoiceReader
         x.NetAmount = x.NetAmount is null ? null : -Math.Abs(x.NetAmount.Value);
         x.VatAmount = x.VatAmount is null ? null : -Math.Abs(x.VatAmount.Value);
         x.TotalAmount = x.TotalAmount is null ? null : -Math.Abs(x.TotalAmount.Value);
+        x.VatLines = x.VatLines.Select(l => l with { Net = -Math.Abs(l.Net), Vat = -Math.Abs(l.Vat) }).ToList();
         return x;
     }
+
+    /// <summary>
+    /// KM jaotus määrade kaupa. Ainult siis, kui määru on vähemalt kaks ja kõik summad on loetavad –
+    /// üks määr ei vaja jaotust, osaline jaotus oleks eksitav.
+    /// </summary>
+    static List<VatRateLine> Breakdown(IEnumerable<(decimal? Rate, decimal? Net, decimal? Vat)> rows)
+    {
+        var list = rows.ToList();
+        if (list.Count < 2 || list.Any(r => r.Net is null || r.Vat is null))
+            return [];
+        var lines = list
+            .GroupBy(r => r.Rate is > 0 ? r.Rate : null)
+            .Select(g => new VatRateLine(g.Key, g.Sum(r => r.Net!.Value), g.Sum(r => r.Vat!.Value)))
+            .ToList();
+        return lines.Count < 2 ? [] : lines;
+    }
+
+    static decimal? Percent(string? value) =>
+        decimal.TryParse(value?.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.InvariantCulture, out var p) ? p : null;
 
     static XElement? Child(XElement? parent, string localName) =>
         parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);

@@ -19,8 +19,9 @@ public sealed record MonthClose(Period Period, IReadOnlyList<CheckItem> Items, I
     public decimal TotalToPay => Payments.Sum(p => p.Amount);
 
     public static MonthClose Build(Organization org, MonthReport vat, IReadOnlyList<Document> documents,
-        IReadOnlyList<BankTransaction> bank, TsdReport? tsd, string? tsdError)
+        IReadOnlyList<BankTransaction> bank, TsdReport? tsd, string? tsdError, IReadOnlyList<Prepayment>? prepayments = null)
     {
+        prepayments ??= [];
         var p = vat.Period;
         var items = new List<CheckItem>();
 
@@ -82,12 +83,16 @@ public sealed record MonthClose(Period Period, IReadOnlyList<CheckItem> Items, I
         }
         else
         {
-            var problems = vat.NonEurCount + vat.AttentionCount;
+            var problems = vat.NonEurCount + vat.AttentionCount + prepayments.Count;
+            var first = prepayments.FirstOrDefault();
             items.Add(new(problems > 0 ? CheckState.Problem : CheckState.Todo, "Käibedeklaratsioon (KMD)",
                 (vat.Payable >= 0 ? $"Tasuda {Money(vat.Payable)} €" : $"Enammakse {Money(-vat.Payable)} €")
                 + $", esitada ja tasuda {kmdDue:dd.MM.yyyy}."
                 + (vat.NonEurCount > 0 ? $" {vat.NonEurCount} arvel puudub valuutakurss." : "")
-                + (vat.AttentionCount > 0 ? $" {vat.AttentionCount} arvet vajab käibemaksu osas tähelepanu." : ""),
+                + (vat.AttentionCount > 0 ? $" {vat.AttentionCount} arvet vajab käibemaksu osas tähelepanu." : "")
+                + (first is not null
+                    ? $" {prepayments.Count} arve makse tehti sel kuul, aga arve on hilisema kuu KMD-s (nt {first.Document.Counterparty()}, makstud {first.PaidOn:dd.MM}). Ettemaksu korral tekib käive makse kuul (KMS § 11 lg 1) – ava arve ja vali selle kuu KMD."
+                    : ""),
                 $"kuu/{p.Key}"));
             if (vat.Payable > 0)
                 payments.Add(new TaxPayment("Käibemaks (KMD)", vat.Payable, kmdDue));

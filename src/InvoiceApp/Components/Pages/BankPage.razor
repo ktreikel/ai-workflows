@@ -372,7 +372,7 @@ else
     }
 
     private static IEnumerable<BankKind> KindsFor(BankTransaction r) => r.Amount > 0
-        ? [BankKind.SalesInvoice, BankKind.OwnerAccount, BankKind.OtherIncome, BankKind.TaxPayment, BankKind.OwnTransfer]
+        ? [BankKind.SalesInvoice, BankKind.OwnerAccount, BankKind.Interest, BankKind.Refund, BankKind.OtherIncome, BankKind.TaxPayment, BankKind.OwnTransfer]
         : [BankKind.PurchaseInvoice, BankKind.ExpenseWithoutInvoice, BankKind.Salary, BankKind.Dividend, BankKind.ExpenseReimbursement,
            BankKind.Mileage, BankKind.OwnerAccount, BankKind.PrivateOwed, BankKind.FringeBenefit, BankKind.TaxPayment, BankKind.BankFee, BankKind.OwnTransfer];
 
@@ -391,7 +391,9 @@ else
         BankKind.BankFee => "Panga teenustasu. Dokument on väljavõte ise.",
         BankKind.OwnTransfer => "Ülekanne oma kontode vahel.",
         BankKind.SalesInvoice => "Kliendi makse müügiarve eest.",
-        BankKind.OtherIncome => "Muu laekumine (intress, tagastus). Pane märkusesse, mis see oli.",
+        BankKind.OtherIncome => "Muu laekumine, mis pole müük, laen, intress ega tagastus (nt toetus, kindlustushüvitis). Märkus on kohustuslik.",
+        BankKind.Interest => "Intress pangalt või antud laenult.",
+        BankKind.Refund => "Raha tagasi tarnijalt (tagastatud ost, ülemakse). Kui ostul oli käibemaks, küsi tarnijalt kreeditarve. Märkus on kohustuslik.",
         _ => "",
     };
 

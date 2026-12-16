@@ -201,7 +201,7 @@ else
             string? tsdError = null;
             try { tsd = await Payroll.BuildTsdAsync(orgId, period); }
             catch (NotSupportedException ex) { tsdError = ex.Message; }
-            close = MonthClose.Build(org, report, documents, bank, tsd, tsdError);
+            close = MonthClose.Build(org, report, documents, bank, tsd, tsdError, await Bank.PrepaymentsAsync(orgId, period));
         }
     }
 

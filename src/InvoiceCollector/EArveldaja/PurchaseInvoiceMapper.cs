@@ -6,6 +6,12 @@ namespace InvoiceCollector.EArveldaja;
 /// <summary>Kuhu ostuarve kulu läheb: e-arveldaja ostuartikkel ja selle kulukonto (tarnija kaupa meelde jäetud).</summary>
 public sealed record CostAccount(int PurchaseArticleId, int AccountId, bool ReverseChargeGoods = false);
 
+/// <summary>
+/// Arve üks rida: osa summast oma kulukontole ja/või oma KM määraga. VatRate null = arvuta KM summast
+/// (0 → KM-ita rida). Summad arve valuutas.
+/// </summary>
+public sealed record BookingLine(string? Title, decimal Net, decimal? VatRate, decimal Vat, CostAccount Cost);
+
 /// <param name="JournalDate">Kande (käibe) kuupäev – määrab KMD kuu e-arveldajas.</param>
 /// <param name="EurRate">1 EUR = X välisvaluutas (EKP), sama kokkulepe mis e-arveldajas; EUR-i puhul null.</param>
 public sealed record PurchaseBooking(
@@ -22,7 +28,8 @@ public sealed record PurchaseBooking(
     VatTreatment Treatment,
     CostAccount Cost,
     bool CompanyVatRegistered,
-    string Title);
+    string Title,
+    IReadOnlyList<BookingLine>? Lines = null);
 
 /// <summary>
 /// Ostuarve → e-arveldaja ostuarve kirje. Reeglid (e-arveldaja API, kontrollitud avatud lähtekoodiga
@@ -45,55 +52,37 @@ public static class PurchaseInvoiceMapper
         if (b.Currency != "EUR" && b.EurRate is null)
             return (null, "Valuutakurss puudub.");
 
-        JsonObject item;
-        var chargedVat = 0m;   // arve päise KM: ainult see, mis maha arvatakse (pöördmaks ja kuluks läinud KM = 0)
-        if (!b.CompanyVatRegistered)
+        IReadOnlyList<BookingLine> lines;
+        if (b.Lines is { Count: > 0 } given)
         {
-            // Ettevõte pole KMKR: käibemaks on osa kulust.
-            item = Item(b, net: b.Total);
-            item["vat_rate_dropdown"] = "-";
-            item["cl_vat_articles_id"] = 11;
+            if (given.Sum(l => l.Net) != b.Net || given.Sum(l => l.Vat) != b.Vat)
+                return (null, $"Ridade summa ({Money(given.Sum(l => l.Net))} + KM {Money(given.Sum(l => l.Vat))}) ei klapi arvega ({Money(b.Net)} + KM {Money(b.Vat)}). Paranda read arve lehel.");
+            lines = given;
         }
         else
         {
-            switch (b.Treatment)
-            {
-                case VatTreatment.DomesticInputVat:
-                    var rate = RateOf(b.Net, b.Vat);
-                    if (rate is null)
-                        return (null, $"KM {b.Vat.ToString("N2", CultureInfo.InvariantCulture)} ei klapi ühegi määraga ({b.Net.ToString("N2", CultureInfo.InvariantCulture)} pealt) – arvel võib olla mitu määra. Sisesta e-arveldajas käsitsi.");
-                    item = Item(b, net: b.Net);
-                    item["vat_rate_dropdown"] = rate.Value.ToString(CultureInfo.InvariantCulture);
-                    item["vat_accounts_id"] = InputVatAccount;
-                    item["cl_vat_articles_id"] = 1;
-                    chargedVat = b.Vat;
-                    if (Math.Round(b.Net * rate.Value / 100m, 2) != b.Vat)
-                    {
-                        // Arve KM erineb ümardamise tõttu neto × määr-ist – anna rea KM ja bruto ette, muidu summad ei klapi.
-                        item["vat_amount"] = b.Vat;
-                        item["project_no_vat_gross_price"] = b.Net + b.Vat;
-                    }
-                    break;
-                case VatTreatment.NoVat:
-                    item = Item(b, net: b.Total);
-                    item["vat_rate_dropdown"] = "-";
-                    break;
-                case VatTreatment.EuReverseCharge or VatTreatment.NonEuReverseCharge:
-                    item = Item(b, net: b.Total);
-                    item["vat_rate_dropdown"] = "0";
-                    item["reversed_vat_id"] = b.Cost.ReverseChargeGoods ? 7 : 1;
-                    break;
-                case VatTreatment.ForeignVatCharged:
-                    // Välisriigi KM-i Eestis maha ei arvata – kogu summa on kulu.
-                    item = Item(b, net: b.Total);
-                    item["vat_rate_dropdown"] = "-";
-                    break;
-                default:
-                    return (null, "Käibemaksu käsitlus pole selge – vaata arve üle.");
-            }
+            // Ilma ridadeta = üks rida kogu arve ulatuses tarnija vaikimisi kulukontole. Kui KM-i maha ei arvata,
+            // on kulu kogusumma (ka siis, kui arve neto + KM ümardamise tõttu kogusummast veidi erineb).
+            var deductible = b.CompanyVatRegistered && b.Treatment == VatTreatment.DomesticInputVat;
+            lines = [new BookingLine(null, deductible ? b.Net : b.Total - b.Vat, null, b.Vat, b.Cost)];
         }
 
-        var itemNet = (decimal)item["total_net_price"]!;
+        var items = new JsonArray();
+        var chargedVat = 0m;   // arve päise KM: ainult see, mis maha arvatakse (pöördmaks ja kuluks läinud KM = 0)
+        var itemNets = new List<decimal>();
+        foreach (var line in lines)
+        {
+            var title = lines.Count > 1 && !string.IsNullOrWhiteSpace(line.Title) ? line.Title!
+                : string.IsNullOrWhiteSpace(b.Title) ? b.SupplierName : b.Title;
+            var (item, vat, refusal) = MapLine(b, line, title, lines.Count > 1);
+            if (item is null)
+                return (null, refusal);
+            items.Add(item);
+            itemNets.Add((decimal)item["total_net_price"]!);
+            chargedVat += vat;
+        }
+
+        var itemNet = itemNets.Sum();
         var gross = itemNet + chargedVat;
         var invoice = new JsonObject
         {
@@ -107,28 +96,92 @@ public static class PurchaseInvoiceMapper
             ["vat_price"] = chargedVat,
             ["gross_price"] = gross,
             ["notes"] = "Arved-rakendusest",
-            ["items"] = new JsonArray(item),
+            ["items"] = items,
         };
         if (b.Currency != "EUR")
         {
             // Välisvaluuta: summad ka eurodes (EKP kurss: 1 EUR = X valuutat).
             var rate = b.EurRate!.Value;
             var baseGross = Math.Round(gross / rate, 2, MidpointRounding.AwayFromZero);
-            var baseNet = Math.Round(itemNet / rate, 2, MidpointRounding.AwayFromZero);
+            var baseNet = 0m;
+            for (var i = 0; i < items.Count; i++)
+            {
+                var baseItem = Math.Round(itemNets[i] / rate, 2, MidpointRounding.AwayFromZero);
+                items[i]!["base_total_net_price"] = baseItem;
+                baseNet += baseItem;
+            }
             invoice["currency_rate"] = rate;
             invoice["base_net_price"] = baseNet;
             invoice["base_vat_price"] = baseGross - baseNet;
             invoice["base_gross_price"] = baseGross;
-            item["base_total_net_price"] = baseNet;
         }
         return (invoice, null);
     }
 
-    static JsonObject Item(PurchaseBooking b, decimal net) => new()
+    /// <returns>e-arveldaja rida ja sellelt maha arvatav KM (või keeldumise põhjus).</returns>
+    static (JsonObject? Item, decimal ChargedVat, string? Refusal) MapLine(PurchaseBooking b, BookingLine line, string title, bool split)
     {
-        ["custom_title"] = Cut(string.IsNullOrWhiteSpace(b.Title) ? b.SupplierName : b.Title, 200),
-        ["cl_purchase_articles_id"] = b.Cost.PurchaseArticleId,
-        ["purchase_accounts_id"] = b.Cost.AccountId,
+        JsonObject item;
+        var where = split ? $"Rida „{title}“: " : "";
+        if (!b.CompanyVatRegistered)
+        {
+            // Ettevõte pole KMKR: käibemaks on osa kulust.
+            item = Item(title, line.Cost, net: line.Net + line.Vat);
+            item["vat_rate_dropdown"] = "-";
+            item["cl_vat_articles_id"] = 11;
+            return (item, 0m, null);
+        }
+
+        switch (b.Treatment)
+        {
+            case VatTreatment.DomesticInputVat:
+                if (line.Vat == 0 && line.VatRate is null or 0)
+                {
+                    // KM-ita rida KM-iga arvel (nt maksuvaba teenus, riigilõiv).
+                    item = Item(title, line.Cost, net: line.Net);
+                    item["vat_rate_dropdown"] = "-";
+                    return (item, 0m, null);
+                }
+                var rate = line.VatRate is { } given
+                    ? (Rates.Contains(given) && Math.Abs(Math.Round(line.Net * given / 100m, 2) - line.Vat) <= 0.05m ? given : (decimal?)null)
+                    : RateOf(line.Net, line.Vat);
+                if (rate is null)
+                    return (null, 0m, split
+                        ? $"{where}KM {Money(line.Vat)} ei klapi määraga {(line.VatRate is { } r ? r.ToString(CultureInfo.InvariantCulture) + "%" : "")} ({Money(line.Net)} pealt)."
+                        : $"KM {Money(line.Vat)} ei klapi ühegi määraga ({Money(line.Net)} pealt) – arvel võib olla mitu määra. Ava arve ja jaga see ridadeks.");
+                item = Item(title, line.Cost, net: line.Net);
+                item["vat_rate_dropdown"] = rate.Value.ToString(CultureInfo.InvariantCulture);
+                item["vat_accounts_id"] = InputVatAccount;
+                item["cl_vat_articles_id"] = 1;
+                if (Math.Round(line.Net * rate.Value / 100m, 2) != line.Vat)
+                {
+                    // Arve KM erineb ümardamise tõttu neto × määr-ist – anna rea KM ja bruto ette, muidu summad ei klapi.
+                    item["vat_amount"] = line.Vat;
+                    item["project_no_vat_gross_price"] = line.Net + line.Vat;
+                }
+                return (item, line.Vat, null);
+            case VatTreatment.NoVat or VatTreatment.ForeignVatCharged:
+                // KM-ita või välisriigi KM (seda Eestis maha ei arvata) – kogu summa on kulu.
+                item = Item(title, line.Cost, net: line.Net + line.Vat);
+                item["vat_rate_dropdown"] = "-";
+                return (item, 0m, null);
+            case VatTreatment.EuReverseCharge or VatTreatment.NonEuReverseCharge:
+                item = Item(title, line.Cost, net: line.Net + line.Vat);
+                item["vat_rate_dropdown"] = "0";
+                item["reversed_vat_id"] = line.Cost.ReverseChargeGoods ? 7 : 1;
+                return (item, 0m, null);
+            default:
+                return (null, 0m, "Käibemaksu käsitlus pole selge – vaata arve üle.");
+        }
+    }
+
+    static string Money(decimal d) => d.ToString("N2", CultureInfo.InvariantCulture);
+
+    static JsonObject Item(string title, CostAccount cost, decimal net) => new()
+    {
+        ["custom_title"] = Cut(title, 200),
+        ["cl_purchase_articles_id"] = cost.PurchaseArticleId,
+        ["purchase_accounts_id"] = cost.AccountId,
         ["amount"] = 1,
         ["unit_net_price"] = net,
         ["total_net_price"] = net,

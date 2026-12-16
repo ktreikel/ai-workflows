@@ -4,6 +4,8 @@
 @implements IDisposable
 @inject DocumentService Documents
 @inject NavigationManager Navigation
+@inject EArveldajaService EArveldaja
+@using InvoiceCollector.EArveldaja
 
 <PageTitle>@(doc?.FileName ?? "Dokument") – Arved</PageTitle>
 
@@ -25,6 +27,10 @@ else
     @if (message is not null)
     {
         <p class="notice good">@message</p>
+    }
+    @if (error is not null)
+    {
+        <p class="notice bad">@error</p>
     }
 
     <div class="split">
@@ -57,8 +63,10 @@ else
 
                     <div class="row">
                         <label>Arve nr <InputText @bind-Value="data.InvoiceNumber" /></label>
-                        <label>Kuupäev <InputDate @bind-Value="data.InvoiceDate" /></label>
+                        <label>Arve kuupäev <InputDate @bind-Value="data.InvoiceDate" /></label>
+                        <label>Käibe kuupäev <InputDate @bind-Value="data.SupplyDate" /></label>
                     </div>
+                    <p class="muted small">Käibe kuupäev on tarne või teenuse osutamise päev; perioodi eest esitatud arvel perioodi viimane päev. Tühi, kui arvel seda eraldi pole.</p>
                     <label>Käibedeklaratsiooni kuu
                         <select @bind="monthKey">
                             @foreach (var (key, text) in MonthChoices)
@@ -67,7 +75,7 @@ else
                             }
                         </select>
                     </label>
-                    <p class="muted small">Tavaliselt on see arve kuupäeva kuu. Kui eelmise kuu arve saabus alles pärast selle kuu käibedeklaratsiooni esitamist, vali saabumise kuu.</p>
+                    <p class="muted small">Reegli järgi @Period.Month(taxPoint.Date.Year, taxPoint.Date.Month).DisplayName: @taxPoint.Reason. Käive tekib tarne või teenuse osutamise kuul, ettemaksu korral makse kuul (KMS § 11). Ostuarve, mis saabus pärast selle kuu KMD tähtaega, läheb saabumise kuusse.</p>
 
                     <h3>Müüja</h3>
                     <div class="row">
@@ -94,6 +102,80 @@ else
                     </div>
                     <label class="check"><InputCheckbox @bind-Value="data.ReverseChargeMentioned" /> Arvel on pöördmaksustamise märge</label>
                     <label>Märkus <InputTextArea @bind-Value="data.Notes" rows="2" /></label>
+
+                    @if (direction == InvoiceDirection.Purchase)
+                    {
+                        <h3>Read ja kulukonto</h3>
+                        @if (articles is not null)
+                        {
+                            <label>Kulukonto sellel arvel
+                                <select @bind="articleKey">
+                                    <option value="">— tarnija vaikimisi —</option>
+                                    @foreach (var a in articles)
+                                    {
+                                        <option value="@a.Id">@a.NameEst (@a.AccountsId)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        @if (rows.Count == 0)
+                        {
+                            <p class="muted small">Jaga arve ridadeks, kui sellel on mitu KM määra (nt 24% ja 9%) või kui osa kulust läheb teisele kontole.
+                                <button type="button" class="btn small" @onclick="Split">Jaga ridadeks</button></p>
+                        }
+                        else
+                        {
+                            <table class="ledger lines">
+                                <thead><tr><th>Kirjeldus</th><th class="num">Neto</th><th>KM määr</th><th class="num">KM</th>@if (articles is not null) {<th>Kulukonto</th>}<th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var r in rows)
+                                    {
+                                        <tr>
+                                            <td><input @bind="r.Description" maxlength="200" aria-label="Kirjeldus" /></td>
+                                            <td class="num"><input type="number" step="0.01" @bind="r.Net" @bind:after="() => Recalc(r)" aria-label="Neto" /></td>
+                                            <td>
+                                                <select @bind="r.Rate" @bind:after="() => Recalc(r)" aria-label="KM määr">
+                                                    <option value="">arve järgi</option>
+                                                    @foreach (var rate in DocumentService.VatRates)
+                                                    {
+                                                        <option value="@rate.ToString(System.Globalization.CultureInfo.InvariantCulture)">@rate%</option>
+                                                    }
+                                                </select>
+                                            </td>
+                                            <td class="num"><input type="number" step="0.01" @bind="r.Vat" aria-label="KM" /></td>
+                                            @if (articles is not null)
+                                            {
+                                                <td>
+                                                    <select @bind="r.Article" aria-label="Kulukonto">
+                                                        <option value="">— arve konto —</option>
+                                                        @foreach (var a in articles)
+                                                        {
+                                                            <option value="@a.Id">@a.NameEst (@a.AccountsId)</option>
+                                                        }
+                                                    </select>
+                                                </td>
+                                            }
+                                            <td><button type="button" class="link small" @onclick="() => rows.Remove(r)" aria-label="Eemalda rida">×</button></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            var restNet = (data.NetAmount ?? 0) - rows.Sum(r => r.Net);
+                            var restVat = (data.VatAmount ?? 0) - rows.Sum(r => r.Vat);
+                            <p class="small @(restNet != 0 || restVat != 0 ? "bad-text" : "muted")">
+                                @if (restNet != 0 || restVat != 0)
+                                {
+                                    <span>Jaotamata: neto @restNet.ToString("N2") ja KM @restVat.ToString("N2"). Read peavad kokku andma arve summad.</span>
+                                }
+                                else
+                                {
+                                    <span>Read klapivad arvega.</span>
+                                }
+                                <button type="button" class="link small" @onclick="AddRow">Lisa rida</button>
+                                <button type="button" class="link small" @onclick="() => rows.Clear()">Eemalda jaotus</button>
+                            </p>
+                        }
+                    }
                 </fieldset>
 
                 <div class="vat-note @(vat.NeedsAttention ? "flag" : "")">
@@ -150,6 +232,23 @@ else
     private Timer? timer;
 
     private string monthKey = "";
+    private string? error;
+    /// <summary>Reegli järgi arvutatud KMD kuu võti laadimise hetkel – kui valik jäi selleks, järgib salvestus uut reeglit.</summary>
+    private string loadedNaturalKey = "";
+    private string articleKey = "";
+    private List<EPurchaseArticle>? articles;
+    private List<LineRow> rows = [];
+
+    private sealed class LineRow
+    {
+        public string? Description { get; set; }
+        public decimal Net { get; set; }
+        public string Rate { get; set; } = "";
+        public decimal Vat { get; set; }
+        public string Article { get; set; } = "";
+    }
+
+    private TaxPointResult taxPoint => DocumentService.TaxPointOf(doc!, data!, direction);
 
     /// <summary>Arve kuupäeva kuu, saabumise kuu ja praegune valik (kui erineb).</summary>
     private IEnumerable<(string Key, string Text)> MonthChoices
@@ -158,8 +257,11 @@ else
         {
             var keys = new List<DateOnly>();
             if (data?.InvoiceDate is { } d) keys.Add(new DateOnly(d.Year, d.Month, 1));
-            if (doc is not null)
+            if (data?.SupplyDate is { } sd) keys.Add(new DateOnly(sd.Year, sd.Month, 1));
+            if (doc is not null && data is not null)
             {
+                var tp = taxPoint.Date;
+                keys.Add(new DateOnly(tp.Year, tp.Month, 1));
                 var r = Period.ToTallinnDate(doc.ReceivedAt);
                 keys.Add(new DateOnly(r.Year, r.Month, 1));
                 keys.Add(new DateOnly(doc.AccountingDate.Year, doc.AccountingDate.Month, 1));
@@ -168,7 +270,9 @@ else
             {
                 var label = Period.Month(m.Year, m.Month).DisplayName;
                 var notes = new List<string>();
+                if (doc is not null && data is not null && TaxPoint.SameMonth(taxPoint.Date, m)) notes.Add("reegli järgi");
                 if (data?.InvoiceDate is { } inv && (inv.Year, inv.Month) == (m.Year, m.Month)) notes.Add("arve kuupäev");
+                if (data?.SupplyDate is { } sup && (sup.Year, sup.Month) == (m.Year, m.Month)) notes.Add("käibe kuupäev");
                 if (doc is not null && Period.ToTallinnDate(doc.ReceivedAt) is var rec && (rec.Year, rec.Month) == (m.Year, m.Month)) notes.Add("saabus");
                 yield return (m.ToString("yyyy-MM"), notes.Count == 0 ? label : $"{label} ({string.Join(", ", notes)})");
             }
@@ -199,7 +303,57 @@ else
         data = doc?.Data.Clone();
         direction = doc?.Direction ?? InvoiceDirection.Purchase;
         monthKey = doc?.AccountingDate.ToString("yyyy-MM") ?? "";
+        loadedNaturalKey = doc is null ? "" : DocumentService.TaxPointOf(doc, doc.Data, doc.Direction).Date.ToString("yyyy-MM");
+        articleKey = doc?.PurchaseArticleId?.ToString() ?? "";
+        rows = doc?.Lines.OrderBy(l => l.Position).Select(l => new LineRow
+        {
+            Description = l.Description, Net = l.Net, Vat = l.Vat,
+            Rate = l.VatRate?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            Article = l.PurchaseArticleId?.ToString() ?? "",
+        }).ToList() ?? [];
+        if (articles is null && doc?.Direction == InvoiceDirection.Purchase)
+        {
+            try
+            {
+                articles = (await EArveldaja.CatalogAsync(await OrganizationIdAsync()))?.Articles.ToList();
+            }
+            catch (Exception ex) when (ex is EArveldajaException or HttpRequestException or TaskCanceledException)
+            {
+                articles = null;   // e-arveldaja pole kättesaadav – kulukonto valik jääb e-arveldaja lehele
+            }
+        }
     }
+
+    private void Split()
+    {
+        var net = data!.NetAmount ?? 0;
+        var vat = data.VatAmount ?? 0;
+        var rate = InvoiceCollector.EArveldaja.PurchaseInvoiceMapper.RateOf(net, vat);
+        rows = [new LineRow { Net = net, Vat = vat, Rate = rate?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "" }];
+    }
+
+    private void AddRow() => rows.Add(new LineRow
+    {
+        Net = (data!.NetAmount ?? 0) - rows.Sum(r => r.Net),
+        Vat = (data.VatAmount ?? 0) - rows.Sum(r => r.Vat),
+    });
+
+    /// <summary>Määra valimisel arvuta rea KM; „arve järgi“ jätab KM käsitsi sisestada.</summary>
+    private void Recalc(LineRow r)
+    {
+        if (decimal.TryParse(r.Rate, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var rate))
+            r.Vat = Math.Round(r.Net * rate / 100m, 2, MidpointRounding.AwayFromZero);
+    }
+
+    private List<DocumentLine> Lines() => rows.Select((r, i) => new DocumentLine
+    {
+        Position = i,
+        Description = r.Description,
+        Net = r.Net,
+        Vat = r.Vat,
+        VatRate = decimal.TryParse(r.Rate, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var rate) ? rate : null,
+        PurchaseArticleId = int.TryParse(r.Article, out var a) ? a : null,
+    }).ToList();
 
     private async Task SaveAsync()
     {
@@ -208,11 +362,19 @@ else
         data.Currency = string.IsNullOrWhiteSpace(data.Currency) ? null : data.Currency.Trim().ToUpperInvariant();
 
         DateOnly? month = DateOnly.TryParseExact(monthKey + "-01", "yyyy-MM-dd", out var parsed) ? parsed : null;
-        // Kui kasutaja muutis arve kuupäeva, aga kuu valik jäi vana kuupäeva kuuks, järgi uut kuupäeva.
-        if (month is { } mm && data.InvoiceDate is { } newDate && doc!.Data.InvoiceDate is { } oldDate
-            && (mm.Year, mm.Month) == (oldDate.Year, oldDate.Month) && (newDate.Year, newDate.Month) != (oldDate.Year, oldDate.Month))
+        // Kui valik on reegli järgi kuu (laadimise hetkel), järgi reeglit ka siis, kui kuupäevad muutusid.
+        if (monthKey == loadedNaturalKey)
             month = null;
-        await Documents.SaveAsync(orgId, Id, data, direction, month);
+        var lines = direction == InvoiceDirection.Purchase ? Lines() : [];
+        if (lines.Count > 0 && DocumentService.LinesProblem(data, lines) is { } problem)
+        {
+            error = problem;
+            message = null;
+            return;
+        }
+        error = null;
+        await Documents.SaveAsync(orgId, Id, data, direction, month, lines,
+            direction == InvoiceDirection.Purchase && int.TryParse(articleKey, out var article) ? article : null);
         if (confirmAfterSave)
         {
             await Documents.ConfirmAsync(orgId, Id);

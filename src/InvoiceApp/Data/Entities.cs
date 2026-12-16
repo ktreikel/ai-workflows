@@ -163,6 +163,29 @@ public sealed class Document
     /// <summary>EKP kurss (1 EUR = X valuutat) arve kuupäeval, kui arve pole eurodes. null = kurss puudub veel.</summary>
     public decimal? EurRate { get; set; }
     public DateOnly? EurRateDate { get; set; }
+
+    /// <summary>
+    /// Arve jagatud ridadeks: mitu KM määra või mitu kulukontot. Tühi = üks rida kogu arve ulatuses
+    /// tarnija vaikimisi kulukontole. Ridade summa peab võrduma arve neto ja KM-iga.
+    /// </summary>
+    public List<DocumentLine> Lines { get; set; } = [];
+
+    /// <summary>Selle arve kulukonto (e-arveldaja ostuartikkel), kui see erineb tarnija vaikimisi kontost.</summary>
+    public int? PurchaseArticleId { get; set; }
+}
+
+/// <summary>Arve rida (summad arve valuutas). VatRate null = KM arvutatakse summast; PurchaseArticleId null = tarnija vaikimisi kulukonto.</summary>
+public sealed class DocumentLine
+{
+    public int Position { get; set; }
+    public string? Description { get; set; }
+    public decimal Net { get; set; }
+    public decimal? VatRate { get; set; }
+    public decimal Vat { get; set; }
+    /// <summary>e-arveldaja ostuartikkel (kulukonto) just sellele reale.</summary>
+    public int? PurchaseArticleId { get; set; }
+
+    public DocumentLine Clone() => (DocumentLine)MemberwiseClone();
 }
 
 /// <summary>EKP päevakursside vahemälu – avalikud andmed, kõigile ettevõtetele ühised.</summary>
@@ -185,6 +208,8 @@ public sealed class InvoiceData
     public string? BuyerRegCode { get; set; }
     public string? InvoiceNumber { get; set; }
     public DateOnly? InvoiceDate { get; set; }
+    /// <summary>Käibe kuupäev (tarne, teenuse osutamine, perioodi lõpp), kui arvel eraldi. Määrab KMD kuu.</summary>
+    public DateOnly? SupplyDate { get; set; }
     public string? Currency { get; set; }
     public decimal? NetAmount { get; set; }
     public decimal? VatAmount { get; set; }
@@ -209,6 +234,7 @@ public sealed class InvoiceData
         BuyerRegCode = other.BuyerRegCode;
         InvoiceNumber = other.InvoiceNumber;
         InvoiceDate = other.InvoiceDate;
+        SupplyDate = other.SupplyDate;
         Currency = other.Currency;
         NetAmount = other.NetAmount;
         VatAmount = other.VatAmount;

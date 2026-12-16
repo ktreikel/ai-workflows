@@ -119,6 +119,8 @@ public static class BankHistory
         BankKind.BankFee => "pangatasu",
         BankKind.OwnTransfer => "oma kontode vahel",
         BankKind.OtherIncome => "muu tulu",
+        BankKind.Interest => "intress",
+        BankKind.Refund => "tagastus tarnijalt",
         _ => k.ToString(),
     };
 }

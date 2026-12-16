@@ -57,9 +57,9 @@ else
             }
             else
             {
-                var withoutCost = purchases.Where(d => d.EArveldajaId is null && !costs.ContainsKey(EArveldajaService.SupplierKey(d))).Select(EArveldajaService.SupplierKey).Distinct().Count();
+                var withoutCost = purchases.Where(d => d.EArveldajaId is null && !OwnCost(d) && !costs.ContainsKey(EArveldajaService.SupplierKey(d))).Select(EArveldajaService.SupplierKey).Distinct().Count();
                 var sureSuggestions = costSuggestions.Values.Count(c => c.Certain && !costs.ContainsKey(c.SupplierKey));
-                <p class="muted small">Vali iga tarnija jaoks üks kord, mis kuluga on tegu. Järgmised sama tarnija arved lähevad sinna ise.</p>
+                <p class="muted small">Vali iga tarnija jaoks üks kord, mis kuluga on tegu. Järgmised sama tarnija arved lähevad sinna ise. Kui üks arve vajab teist kontot või mitut rida (nt mitu KM määra), ava arve ja muuda seal.</p>
                 @if (withoutCost > 0 && catalog is not null)
                 {
                     <p class="actions">
@@ -115,6 +115,14 @@ else
                                     else if (cost is not null)
                                     {
                                         <span>@(catalog?.Articles.FirstOrDefault(a => a.Id == cost.PurchaseArticleId)?.NameEst ?? $"artikkel {cost.PurchaseArticleId}")</span>
+                                    }
+                                    @if (d.Lines.Count > 0 || d.PurchaseArticleId is not null)
+                                    {
+                                        <span class="why">@(d.Lines.Count > 0 ? $"arve on jagatud {d.Lines.Count} reaks" : "sellel arvel oma kulukonto")@(d.Lines.Count > 0 && d.Lines.Any(l => l.PurchaseArticleId is null) && d.PurchaseArticleId is null ? " (ilma kontota read → tarnija konto)" : "") · <a href="@($"dokument/{d.Id}")">muuda</a></span>
+                                    }
+                                    else if (d.EArveldajaId is null)
+                                    {
+                                        <a class="why" href="@($"dokument/{d.Id}")">teine konto või mitu rida</a>
                                     }
                                 </td>
                                 <td class="num">@d.Data.TotalAmount?.ToString("N2", Et) <small>@(d.Data.Currency is "EUR" or null ? "" : d.Data.Currency)</small></td>
@@ -204,6 +212,10 @@ else
     private List<BankTransaction> bank = [];
     private Dictionary<Guid, Document> docs = [];
     private Dictionary<string, SupplierCost> costs = [];
+
+    /// <summary>Arvel on oma kulukonto kõigile ridadele – tarnija vaikimisi kontot pole vaja.</summary>
+    private static bool OwnCost(Document d) =>
+        d.PurchaseArticleId is not null || (d.Lines.Count > 0 && d.Lines.All(l => l.PurchaseArticleId is not null));
     private Dictionary<BankKind, int> kindAccounts = [];
     private Dictionary<string, CostSuggestion> costSuggestions = [];
     private bool aiAvailable;

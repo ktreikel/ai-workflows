@@ -89,6 +89,53 @@ public class PurchaseInvoiceMapperTests
     static JsonObject Item(JsonObject invoice) => invoice["items"]!.AsArray()[0]!.AsObject();
 
     [Fact]
+    public void Invoice_split_into_two_vat_rates_and_two_cost_accounts()
+    {
+        var lines = new[]
+        {
+            new BookingLine("Majutus", 100m, 9m, 9m, new CostAccount(8, 5010)),
+            new BookingLine("Hommikusöök", 100m, 24m, 24m, new CostAccount(7, 5000)),
+        };
+        var (invoice, refusal) = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat, net: 200m, vat: 33m, total: 233m) with { Lines = lines });
+
+        Assert.Null(refusal);
+        var items = invoice!["items"]!.AsArray().Select(i => i!.AsObject()).ToList();
+        Assert.Equal(["9", "24"], items.Select(i => (string?)i["vat_rate_dropdown"]));
+        Assert.Equal([5010, 5000], items.Select(i => (int)i["purchase_accounts_id"]!));
+        Assert.Equal(["Majutus", "Hommikusöök"], items.Select(i => (string?)i["custom_title"]));
+        Assert.Equal((33m, 233m), ((decimal)invoice["vat_price"]!, (decimal)invoice["gross_price"]!));
+    }
+
+    [Fact]
+    public void Lines_that_do_not_add_up_are_refused()
+    {
+        var lines = new[] { new BookingLine("Osa", 90m, 24m, 21.60m, new CostAccount(7, 5000)) };
+        var (invoice, refusal) = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat) with { Lines = lines });
+        Assert.Null(invoice);
+        Assert.Contains("ei klapi", refusal);
+    }
+
+    [Fact]
+    public void Line_without_vat_on_domestic_invoice_has_no_rate()
+    {
+        var lines = new[]
+        {
+            new BookingLine("Teenus", 100m, null, 24m, new CostAccount(7, 5000)),
+            new BookingLine("Riigilõiv", 20m, null, 0m, new CostAccount(9, 5020)),
+        };
+        var (invoice, refusal) = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat, net: 120m, vat: 24m, total: 144m) with { Lines = lines });
+        Assert.Null(refusal);
+        Assert.Equal(["24", "-"], invoice!["items"]!.AsArray().Select(i => (string?)i!["vat_rate_dropdown"]));
+    }
+
+    [Fact]
+    public void Several_rates_without_lines_point_to_splitting()
+    {
+        var (_, refusal) = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat, net: 200m, vat: 33m, total: 233m));
+        Assert.Contains("jaga", refusal);
+    }
+
+    [Fact]
     public void Domestic_invoice_gets_rate_input_vat_account_and_article()
     {
         var (invoice, refusal) = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat));

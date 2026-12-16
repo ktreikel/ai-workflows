@@ -153,6 +153,8 @@ public class BankMatcherTests
     {
         Assert.Equal(BankKind.TaxPayment, Suggest(Row(-300m, "Maksu- ja Tolliamet")).Kind);
         Assert.Equal(BankKind.BankFee, Suggest(Row(-2.5m, text: "Kuutasu", code: "ACMT/MDOP/CHRG")).Kind);
+        var interest = Suggest(Row(1.37m, text: "Intress 11.2026"));
+        Assert.Equal((BankKind.Interest, true), (interest.Kind, interest.Certain));
         Assert.Equal(BankKind.OwnTransfer, Suggest(Row(-500m, "Bilderman grupp OÜ", iban: "EE99")).Kind);
         Assert.Equal(BankKind.OwnTransfer, Suggest(Row(-500m, "BILDERMAN GRUPP OU")).Kind);
 

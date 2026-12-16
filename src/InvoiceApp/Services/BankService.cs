@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InvoiceApp.Services;
 
+/// <summary>Arve makse, mis tehti enne arve KMD kuud.</summary>
+public sealed record Prepayment(Document Document, DateOnly PaidOn);
+
 public sealed record BankImportResult(int Added, int AlreadyThere, IReadOnlyList<string> Months);
 
 /// <summary>
@@ -104,6 +107,8 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
             throw new InvalidOperationException("Vali arve, millega see makse seotud on.");
         if (kind == BankKind.Unexplained)
             throw new InvalidOperationException("Vali, mis see rida on.");
+        if (NeedsNote(kind) && string.IsNullOrWhiteSpace(note) && string.IsNullOrWhiteSpace(tx.Note))
+            throw new InvalidOperationException("Kirjuta märkusesse, mis see oli (raamatupidaja ja maksuamet küsivad).");
         if (forPeriod is not null)
             _ = Period.Parse(forPeriod);   // viskab FormatException, kui vigane
 
@@ -366,11 +371,36 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
     /// Kas pakkumise võib kinnitada koos teistega: liik on valitud, vajalik arve/inimene olemas ja
     /// hoiatust pole (hoiatusega read vaatab inimene ükshaaval üle).
     /// </summary>
+    /// <summary>
+    /// Ettemaksud: selle kuu kinnitatud makse on seotud arvega, mille KMD kuu on hilisem. Käive (ja ostja
+    /// sisendkäibemaks) tekib makse päeval, kui see on varasem kui tarne (KMS § 11 lg 1).
+    /// </summary>
+    public async Task<IReadOnlyList<Prepayment>> PrepaymentsAsync(Guid organizationId, Period period, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.BankTransactions.AsNoTracking()
+            .Where(t => t.OrganizationId == organizationId && t.Confirmed && t.DocumentId != null
+                        && (t.Kind == BankKind.PurchaseInvoice || t.Kind == BankKind.SalesInvoice)
+                        && t.BookingDate >= period.From && t.BookingDate <= period.ToInclusive)
+            .ToListAsync(ct);
+        var ids = rows.Select(t => t.DocumentId!.Value).Distinct().ToList();
+        var docs = await db.Documents.AsNoTracking()
+            .Where(d => d.OrganizationId == organizationId && ids.Contains(d.Id) && d.AccountingDate > period.ToInclusive)
+            .ToDictionaryAsync(d => d.Id, ct);
+        return rows.Where(t => docs.ContainsKey(t.DocumentId!.Value))
+            .Select(t => new Prepayment(docs[t.DocumentId!.Value], t.BookingDate))
+            .ToList();
+    }
+
+    /// <summary>Muu tulu ja tagastus kinnitatakse alati ükshaaval, selgitusega – need mõjutavad tulu ja KM-i.</summary>
     public static bool Confirmable(BankTransaction t) =>
-        !t.Confirmed && t.Kind != BankKind.Unexplained && t.Flag is null
+        !t.Confirmed && t.Kind is not (BankKind.Unexplained or BankKind.OtherIncome or BankKind.Refund) && t.Flag is null
         && (t.Kind is not (BankKind.PurchaseInvoice or BankKind.SalesInvoice) || t.DocumentId is not null)
         && (!NeedsPerson(t.Kind) || t.PersonId is not null)
         && !(t.Note?.Contains("vali õige", StringComparison.Ordinal) ?? false);
+
+    public static bool NeedsNote(BankKind kind) =>
+        kind is BankKind.ExpenseWithoutInvoice or BankKind.OtherIncome or BankKind.Refund;
 
     public static bool NeedsPerson(BankKind kind) =>
         kind is BankKind.Salary or BankKind.Dividend or BankKind.Mileage or BankKind.OwnerAccount or BankKind.PrivateOwed or BankKind.FringeBenefit or BankKind.ExpenseReimbursement;
@@ -398,6 +428,8 @@ public sealed class BankService(IDbContextFactory<AppDbContext> dbFactory, TimeP
         BankKind.FringeBenefit => "isiklik, erisoodustus",
         BankKind.ExpenseWithoutInvoice => "kulu ilma arveta",
         BankKind.OtherIncome => "muu tulu",
+        BankKind.Interest => "intress",
+        BankKind.Refund => "tagastus tarnijalt",
         _ => kind.ToString(),
     };
 }

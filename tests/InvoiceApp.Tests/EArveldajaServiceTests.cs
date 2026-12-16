@@ -219,3 +219,50 @@ public class EArveldajaServiceTests
         Assert.Single(catalog.Articles);                                        // pealkirjad (kontota) välja
     }
 }
+
+public class LinesAndTaxPointTests
+{
+    static readonly EArveldajaKey Key = new("id", "pub", "pass");
+
+    [Fact]
+    public async Task Supply_date_decides_kmd_month_and_lines_must_add_up()
+    {
+        using var host = new TestHost();
+        var x = Invoices.Purchase(date: "2026-12-02");
+        x.SupplyDate = "2026-11-30";      // novembri teenus, arve detsembris
+        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "telia.pdf", x);
+        Assert.Equal(new DateOnly(2026, 11, 30), doc.AccountingDate);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.Documents.SaveAsync(Bilderman.Id, doc.Id, doc.Data, InvoiceDirection.Purchase, lines: [new DocumentLine { Net = 500m, Vat = 120m }]));
+
+        await host.Documents.SaveAsync(Bilderman.Id, doc.Id, doc.Data, InvoiceDirection.Purchase,
+            lines: [new DocumentLine { Description = "Side", Net = 1000m, VatRate = 24m, Vat = 240m }]);
+        var saved = (await host.Documents.GetAsync(Bilderman.Id, doc.Id))!;
+        Assert.Equal("Side", saved.Lines.Single().Description);
+        Assert.Equal(new DateOnly(2026, 11, 30), saved.AccountingDate);
+    }
+
+    [Fact]
+    public async Task Split_invoice_is_sent_with_own_cost_accounts_without_supplier_default()
+    {
+        using var host = new TestHost();
+        var fake = new FakeEArveldaja();
+        var service = new EArveldajaService(host.Db, new EphemeralDataProtectionProvider(), new FakeEArveldaja.Factory(fake), host.Files, TimeProvider.System);
+        await service.ConnectAsync(Bilderman.Id, Key, demo: false);
+        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "ost.pdf", Invoices.Purchase());   // 1000 + 240
+        await host.Documents.SaveAsync(Bilderman.Id, doc.Id, doc.Data, InvoiceDirection.Purchase, purchaseArticleId: 7, lines:
+        [
+            new DocumentLine { Description = "Kontoritarbed", Net = 800m, VatRate = 24m, Vat = 192m, PurchaseArticleId = 7 },
+            new DocumentLine { Description = "Muu", Net = 200m, VatRate = 24m, Vat = 48m },
+        ]);
+        await host.Documents.ConfirmAsync(Bilderman.Id, doc.Id);
+
+        var result = await service.SendPurchasesAsync(Bilderman.Id, Period.Month(2026, 11));
+
+        Assert.Equal((1, 0), (result.Sent, result.Failed));
+        var items = fake.Calls.Single(c => c is { Method: "POST", Path: "purchase_invoices" }).Body!["items"]!.AsArray();
+        Assert.Equal([800m, 200m], items.Select(i => (decimal)i!["total_net_price"]!));
+        Assert.All(items, i => Assert.Equal(5000, (int)i!["purchase_accounts_id"]!));
+    }
+}

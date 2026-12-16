@@ -243,6 +243,9 @@ namespace InvoiceApp.Data.Migrations
                     b.Property<long>("OutputTokens")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PurchaseArticleId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("ReceivedAt")
                         .HasColumnType("INTEGER");
 
@@ -750,6 +753,47 @@ namespace InvoiceApp.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsMany("InvoiceApp.Data.DocumentLine", "Lines", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(200)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid>("DocumentId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<decimal>("Net")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<int?>("PurchaseArticleId")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<decimal>("Vat")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<decimal?>("VatRate")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("DocumentId");
+
+                            b1.ToTable("DocumentLines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentId");
+                        });
+
                     b.OwnsOne("InvoiceApp.Data.InvoiceData", "Data", b1 =>
                         {
                             b1.Property<Guid>("DocumentId")
@@ -806,6 +850,9 @@ namespace InvoiceApp.Data.Migrations
                                 .HasMaxLength(30)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<DateOnly?>("SupplyDate")
+                                .HasColumnType("TEXT");
+
                             b1.Property<decimal?>("TotalAmount")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("TEXT");
@@ -824,6 +871,8 @@ namespace InvoiceApp.Data.Migrations
 
                     b.Navigation("Data")
                         .IsRequired();
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("InvoiceApp.Data.PayrollEntry", b =>

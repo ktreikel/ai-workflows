@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Anthropic.Helpers;
 
 namespace InvoiceCollector;
@@ -82,4 +83,18 @@ public sealed class InvoiceExtraction
 
     [SchemaProperty("Lühike märkus, kui midagi oli ebaselge (loetamatu, mitu KM määra, mitu võimalikku summat…). Muidu tühi string.")]
     public string Notes { get; set; } = "";
+
+    // Kohustuslik tekstiväli (mitte nullable), et skeemi valikuliste väljade arv ei kasvaks.
+    [SchemaProperty("Käibe kuupäev, kui arvel on see arve kuupäevast eraldi kirjas: tarne- või teenuse osutamise kuupäev; perioodi eest esitatud arvel („periood 01.11–30.11“) perioodi viimane päev. Kujul YYYY-MM-DD. Kui eraldi pole kirjas, tühi string.")]
+    public string SupplyDate { get; set; } = "";
+
+    /// <summary>
+    /// Käibemaksu jaotus määrade kaupa – ainult e-arvelt (kood loeb), mitte mudelilt, seega skeemist väljas.
+    /// Täidetakse, kui arvel on vähemalt kaks erinevat määra.
+    /// </summary>
+    [JsonIgnore]
+    public List<VatRateLine> VatLines { get; set; } = [];
 }
+
+/// <summary>Üks käibemaksumäär arvel: maksustatav summa ja KM. Rate null = KM-ita (maksuvaba, pöördmaksustatav).</summary>
+public sealed record VatRateLine(decimal? Rate, decimal Net, decimal Vat);

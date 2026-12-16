@@ -181,3 +181,81 @@ public class EInvoiceFirstExtractorTests
         Assert.Equal(0, ai.Calls);
     }
 }
+
+public class SupplyDateAndLinesTests
+{
+    static byte[] B(string xml) => System.Text.Encoding.UTF8.GetBytes(xml);
+
+    const string TwoRates = """
+        <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+                 xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+                 xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+          <cbc:ID>H-77</cbc:ID><cbc:IssueDate>2026-12-02</cbc:IssueDate><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+          <cac:InvoicePeriod><cbc:StartDate>2026-11-01</cbc:StartDate><cbc:EndDate>2026-11-30</cbc:EndDate></cac:InvoicePeriod>
+          <cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Hotell Näide OÜ</cbc:RegistrationName><cbc:CompanyID>10000011</cbc:CompanyID></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+          <cac:TaxTotal><cbc:TaxAmount currencyID="EUR">33.00</cbc:TaxAmount>
+            <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">24.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>24</cbc:Percent></cac:TaxCategory></cac:TaxSubtotal>
+            <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">9.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>9</cbc:Percent></cac:TaxCategory></cac:TaxSubtotal>
+          </cac:TaxTotal>
+          <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="EUR">200.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="EUR">233.00</cbc:TaxInclusiveAmount></cac:LegalMonetaryTotal>
+        </Invoice>
+        """;
+
+    [Fact]
+    public void Ubl_period_end_is_supply_date_and_vat_rates_become_lines()
+    {
+        var x = EInvoiceReader.TryRead(B(TwoRates))!.Data;
+
+        Assert.Equal("2026-11-30", x.SupplyDate);
+        Assert.Equal([new VatRateLine(24m, 100m, 24m), new VatRateLine(9m, 100m, 9m)], x.VatLines);
+    }
+
+    [Fact]
+    public void Single_rate_gives_no_lines()
+    {
+        var x = EInvoiceReader.TryRead(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "evals", "invoices", "e-arve-ubl.xml")))!.Data;
+        Assert.Empty(x.VatLines);
+    }
+
+    [Fact]
+    public void Vat_lines_are_not_part_of_the_model_schema()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(Anthropic.Helpers.StructuredOutput.CreateJsonFormat<InvoiceExtraction>().Schema);
+        Assert.DoesNotContain("vatLines", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("supplyDate", json);
+    }
+}
+
+public class TaxPointTests
+{
+    static readonly DateOnly Dec2 = new(2026, 12, 2);
+
+    [Fact]
+    public void Supply_date_decides_the_month()
+    {
+        var tp = TaxPoint.For(purchase: true, Dec2, new DateOnly(2026, 11, 30), received: Dec2, receivedFromMail: true);
+        Assert.Equal(new DateOnly(2026, 11, 30), tp.Date);
+        Assert.Contains("käibe kuupäev", tp.Reason);
+    }
+
+    [Fact]
+    public void Without_supply_date_invoice_date_is_used()
+    {
+        Assert.Equal(Dec2, TaxPoint.For(false, Dec2, null, Dec2, false).Date);
+    }
+
+    [Fact]
+    public void Purchase_invoice_received_after_kmd_deadline_goes_to_receipt_month()
+    {
+        // Novembri teenus, arve saabus postiga 22. detsembril – novembri KMD (tähtaeg 20.12) oli juba esitatud.
+        var received = new DateOnly(2026, 12, 22);
+        var tp = TaxPoint.For(true, new DateOnly(2026, 11, 28), null, received, receivedFromMail: true);
+        Assert.Equal(received, tp.Date);
+        Assert.Contains("§ 31 lg 9", tp.Reason);
+
+        // Käsitsi üles laaditud fail: üleslaadimise päev pole saabumise päev – ei nihuta.
+        Assert.Equal(new DateOnly(2026, 11, 28), TaxPoint.For(true, new DateOnly(2026, 11, 28), null, received, receivedFromMail: false).Date);
+        // Müügiarvet saabumine ei mõjuta.
+        Assert.Equal(new DateOnly(2026, 11, 28), TaxPoint.For(false, new DateOnly(2026, 11, 28), null, received, receivedFromMail: true).Date);
+    }
+}

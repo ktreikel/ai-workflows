@@ -28,7 +28,11 @@ public enum AiBankKind
     BankFee,
     /// <summary>Ülekanne firma enda kontode vahel.</summary>
     OwnTransfer,
-    /// <summary>Muu tulu (intress, tagastus, hüvitis).</summary>
+    /// <summary>Intressitulu.</summary>
+    Interest,
+    /// <summary>Raha tagasi tarnijalt (tagastatud ost, ülemakse).</summary>
+    Refund,
+    /// <summary>Muu tulu (toetus, kindlustushüvitis).</summary>
     OtherIncome,
     /// <summary>Ei oska öelda.</summary>
     Unknown,
@@ -90,7 +94,8 @@ public static class BankAiClassifier
         - salary, dividend, mileage, owner_account ainult inimestele, kes on sisendis siltidega (P1…). Muul juhul ära vali neid.
         - Kaardimakse toidupoes, restoranis, riidepoes, meelelahutuses vms on tõenäoliselt isiklik (private), kui sisendist ei paista ärilist põhjust.
         - Maksu- ja Tolliamet → tax_payment. Panga tasu → bank_fee. Riigilõiv, parkimine, trahv → expense_without_invoice.
-        - Laekumine, mis pole müük ega laen → other_income. Oma kontode vahel → own_transfer.
+        - Intress → interest. Raha tagasi tarnijalt (tagastatud ost, ülemakse) → refund.
+        - Muu laekumine, mis pole müük ega laen → other_income. Oma kontode vahel → own_transfer.
         - Kui ei tea, vali unknown. confidence = certain ainult siis, kui oled päriselt kindel.
         - Varem kinnitatud otsused näitavad, kuidas see ettevõte samu asju märgib – järgi neid.
         - Põhjendus lühike, eesti keeles. Vasta igale reale täpselt korra.
@@ -157,7 +162,10 @@ public static class BankAiClassifier
                 AiBankKind.TaxPayment => (BankKind.TaxPayment, null),
                 AiBankKind.BankFee when !incoming => (BankKind.BankFee, null),
                 AiBankKind.OwnTransfer => (BankKind.OwnTransfer, null),
-                AiBankKind.OtherIncome when incoming => (BankKind.OtherIncome, null),
+                AiBankKind.Interest when incoming => (BankKind.Interest, null),
+                // Tagastus: kui ostul oli KM, tuleb see kreeditarvega korrigeerida – alati inimese otsus.
+                AiBankKind.Refund when incoming => (BankKind.Refund, "tagastus tarnijalt – kas on kreeditarve?"),
+                AiBankKind.OtherIncome when incoming => (BankKind.OtherIncome, "muu tulu – kirjuta märkusesse, mis see on"),
                 _ => null,
             };
             if (mapped is not { } m)

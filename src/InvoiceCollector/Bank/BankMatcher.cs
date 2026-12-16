@@ -34,8 +34,12 @@ public enum BankKind
     FringeBenefit,
     /// <summary>Firma kulu, millele arvet ei tule (nt riigilõiv, parkimine automaadist).</summary>
     ExpenseWithoutInvoice,
-    /// <summary>Muu tulu (intress, tagastus) – selgitus märkuses.</summary>
+    /// <summary>Muu tulu (toetus, kindlustushüvitis, vara müük ilma arveta…) – selgitus märkuses kohustuslik.</summary>
     OtherIncome,
+    /// <summary>Intressitulu pangalt või laenult.</summary>
+    Interest,
+    /// <summary>Raha tagasi tarnijalt (tagastatud ost, ülemakse, tellimuse tühistus). KM-iga ostu puhul on vaja kreeditarvet.</summary>
+    Refund,
 }
 
 /// <summary>Arve, millega pangarida võib siduda (ainult see, mida sidumiseks vaja).</summary>
@@ -103,6 +107,9 @@ public static class BankMatcher
 
         if (IsBankFee(entry))
             return new(BankKind.BankFee, null, null, "panga teenustasu", true);
+
+        if (entry.IsIncoming && entry.Description is { } text && InterestWords.Any(w => Fold(text).Contains(w, StringComparison.Ordinal)))
+            return new(BankKind.Interest, null, null, "intress", entry.CounterpartyIban is null);
 
         return new(BankKind.Unexplained, null, null,
             entry.IsIncoming ? "laekumine, millele müügiarvet ei leitud" : "arvet ei leitud – otsi postist või märgi, mis see oli", false);
@@ -173,6 +180,8 @@ public static class BankMatcher
         entry.CounterpartyName is { } n && Fold(n).Contains("maksu- ja tolliamet", StringComparison.Ordinal);
 
     static readonly string[] FeeWords = ["teenustasu", "hooldustasu", "kuutasu", "komisjonitasu", "service fee", "monthly fee", "commission"];
+
+    static readonly string[] InterestWords = ["intress", "interest"];
 
     static bool IsBankFee(BankEntry entry) =>
         !entry.IsIncoming && entry.CounterpartyIban is null
