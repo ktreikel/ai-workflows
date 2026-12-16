@@ -23,7 +23,7 @@ Test kontrollib, et ükski demosse minev päring ei sisalda ettevõtte nime, reg
 **Ostuarve** (ainult kinnitatud, ainult üks kord – id jäetakse meelde):
 
 1. tarnija leitakse registrikoodi või nime järgi, puudumisel luuakse (`POST /clients`);
-2. `POST /purchase_invoices` – kulukonto tuleb tarnija kaupa meelde jäetud ostuartiklist;
+2. `POST /purchase_invoices` – kulukonto: rea oma → arve oma → tarnija kaupa meelde jäetud ostuartikkel;
 3. `PUT /purchase_invoices/{id}/document_user` – PDF või e-arve XML;
 4. `PATCH /purchase_invoices/{id}/register` – kinnitamine.
 
@@ -35,7 +35,16 @@ KM käsitlus (`PurchaseInvoiceMapper`):
 | pöördmaksustamine | määr „0“, KM konto ja artikkel tühjad, `reversed_vat_id` 1 (teenus) / 7 (kaup) |
 | KM-ita / välisriigi KM | määr „-“, kogu summa kuluks |
 | ettevõte pole KMKR | määr „-“, KM artikkel 11, kogu summa kuluks |
-| mitu määra, kreeditarve, ebaselge | **ei saadeta** – põhjus näidatakse |
+| mitu määra ilma ridadeta, kreeditarve, ebaselge | **ei saadeta** – põhjus näidatakse |
+
+**Arve read.** Arve lehel saab arve jagada ridadeks: iga rida = neto, KM määr, KM ja soovi korral oma kulukonto.
+Nii lähevad e-arveldajasse mitme KM määraga arved (nt majutus 9% ja toit 24%) ja arved, mille kulu jaguneb
+eri kontodele. Ridade summa peab võrduma arve neto ja KM-iga sendi pealt, muidu arvet ei saadeta. Mitme määraga
+e-arvel teeb programm read määrade kaupa ise. Ilma ridadeta saab arvele valida ka ühe oma kulukonto.
+
+**Käibe kuupäev.** `journal_date` on arve KMD kuupäev: käibe kuupäev (tarne või perioodi lõpp, KMS § 11 lg 1),
+selle puudumisel arve kuupäev; ostuarve, mis saabus postiga pärast selle kuu KMD tähtaega, läheb saabumise
+kuusse (KMS § 31 lg 9). Inimene saab kuu arve lehel muuta.
 
 Need väärtused on API kirjelduses dokumenteerimata; need on võetud avatud lähtekoodiga projektist
 [iseppo/e-arveldaja-mcp](https://github.com/iseppo/e-arveldaja-mcp) (Apache 2.0), kus neid on päris e-arveldaja vastu kontrollitud.

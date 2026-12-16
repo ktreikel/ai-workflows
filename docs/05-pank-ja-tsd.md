@@ -16,9 +16,14 @@ kasutab panga viidet (`AcctSvcrRef`), et sama rida teist korda ei tekiks. DTD on
 3. arve: **summa sendi pealt** + kas **arve number** selgituses või **tarnija nimi** (täpitähed, suurtähed ja „OÜ/AS“ ei loe),
    makse 20 päeva enne kuni 90 päeva pärast arvet; kaks võrdset kandidaati → ei seo, küsib;
 4. inimene (IBAN või nimi) → laekumine = omaniku laen, väljamaks = küsib (palk? dividend? …); sama summa nagu arvel → kuluhüvitis?;
-5. panga teenustasu (`CHRG` või „kuutasu“ jne).
+5. panga teenustasu (`CHRG` või „kuutasu“ jne);
+6. laekumine selgitusega „intress“ → intress (kindel, kui teine pool on pank ise).
 
 Kood **pakub**, inimene **kinnitab**. TSD arvutusse lähevad ainult kinnitatud read.
+
+Laekumiste liigid on eraldi, sest neil on eri tähendus: **oma kontode vahel** (ei ole tulu), **intress**,
+**tagastus tarnijalt** (KM-iga ostu puhul on vaja kreeditarvet) ja **muu tulu** (toetus, kindlustushüvitis).
+Muu tulu, tagastus ja kulu ilma arveta vajavad märkust; muu tulu ja tagastus kinnitatakse alati ükshaaval.
 
 ## Maksud (`EstonianPayroll`)
 
