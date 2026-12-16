@@ -1,15 +1,13 @@
 @page "/inimesed"
 @attribute [Authorize]
 @inherits OrgComponentBase
-@using System.Globalization
-@inject PayrollService Payroll
-@inject OrganizationSettings Settings
+@inject PeopleService People
 
-<PageTitle>Inimesed ja maksud – Arved</PageTitle>
+<PageTitle>Inimesed – Arved</PageTitle>
 
 <header class="page-head">
-    <h1>Inimesed ja maksud</h1>
-    <p class="lede">Kellele firma palka, dividende või hüvitisi maksab. Nende andmete järgi arvutab programm TSD ja tunneb pangaväljavõttel ära, kellele makse läks.</p>
+    <h1>Inimesed</h1>
+    <p class="lede">Kellele firma palka, dividende või hüvitisi maksab. Nende järgi tunneb programm pangaväljavõttel ära, kellele makse läks.</p>
 </header>
 
 @if (message is not null)
@@ -26,19 +24,14 @@
     else
     {
         <table class="ledger">
-            <thead><tr><th>Nimi</th><th>Leping</th><th class="num">Bruto kuus</th><th>II sammas</th><th>Maksuvaba</th><th></th></tr></thead>
+            <thead><tr><th>Nimi</th><th>Leping</th><th></th></tr></thead>
             <tbody>
                 @foreach (var p in people)
                 {
                     <tr>
-                        <td>@p.Name @if (p.IsOwner) { <span class="dir sale">omanik</span> } <span class="why">@(p.PersonalCodeHint is null ? "isikukood puudub" : $"isikukood {p.PersonalCodeHint}")@(p.Iban is null ? "" : $", {p.Iban}")</span></td>
+                        <td>@p.Name @if (p.IsOwner) { <span class="dir sale">omanik</span> } <span class="why">@(p.Iban ?? "konto puudub")</span></td>
                         <td>@(p.Contract == ContractType.Employment ? "tööleping" : "juhatuse liige")</td>
-                        <td class="num">@(p.MonthlyGross?.ToString("N2", Et) ?? "—")</td>
-                        <td>@((p.PensionRate * 100).ToString("0", Et)) %</td>
-                        <td>@(p.TaxFreeIncome == 0 ? "ei" : $"{p.TaxFreeIncome.ToString("N0", Et)} €")</td>
-                        <td class="nowrap">
-                            <button type="button" class="link" @onclick="() => Edit(p)">Muuda</button>
-                        </td>
+                        <td class="nowrap"><button type="button" class="link" @onclick="() => Edit(p)">Muuda</button></td>
                     </tr>
                 }
             </tbody>
@@ -51,43 +44,22 @@
             <label>Nimi (nagu pangas)
                 <input @bind="form.Name" required autocomplete="off" />
             </label>
-            <label>Isikukood @(form.Id is null ? "" : "(tühi = jääb samaks)")
-                <input @bind="form.PersonalCode" inputmode="numeric" maxlength="11" autocomplete="off" />
-            </label>
-        </div>
-        <div class="row">
             <label>Isiklik pangakonto (IBAN)
                 <input @bind="form.Iban" placeholder="EE…" autocomplete="off" />
             </label>
-            <label>Leping
-                <select @bind="form.Contract">
-                    <option value="@ContractType.Employment">Tööleping</option>
-                    <option value="@ContractType.BoardMember">Juhatuse liikme leping</option>
-                </select>
-            </label>
         </div>
-        <div class="row">
-            <label>Brutopalk kuus (€)
-                <input type="number" step="0.01" min="0" @bind="form.MonthlyGross" />
-            </label>
-            <label>II sammas
-                <select @bind="form.PensionPercent">
-                    <option value="0">0% (ei ole liitunud / peatatud)</option>
-                    <option value="2">2%</option>
-                    <option value="4">4%</option>
-                    <option value="6">6%</option>
-                </select>
-            </label>
-            <label>Maksuvaba tulu kuus (€)
-                <input type="number" step="1" min="0" max="700" @bind="form.TaxFreeIncome" />
-            </label>
-        </div>
+        <label>Leping
+            <select @bind="form.Contract">
+                <option value="@ContractType.Employment">Tööleping</option>
+                <option value="@ContractType.BoardMember">Juhatuse liikme leping</option>
+            </select>
+        </label>
         <label class="check"><input type="checkbox" @bind="form.IsOwner" /> Omanik (osanik) – dividendid ja omaniku laen</label>
         @if (form.Contract == ContractType.Employment)
         {
-            <label class="check"><input type="checkbox" @bind="form.SocialTaxMinimum" /> Sotsiaalmaksu miinimum kehtib (eemalda ainult erandi korral, nt töötab ka mujal põhikohaga, on pensionär või õpilane – SMS § 2 lg 2)</label>
+            <label class="check"><input type="checkbox" @bind="form.SocialTaxMinimum" /> Sotsiaalmaksu miinimum kehtib (eemalda ainult erandi korral – SMS § 2 lg 4)</label>
         }
-        <p class="muted small">Maksuvaba tulu arvestatakse ainult töötaja kirjaliku avalduse alusel ja ainult ühe tööandja juures. Isikukood hoitakse krüpteeritult ja seda on vaja ainult e-MTA-sse sisestamiseks.</p>
+        <p class="muted small">Palgamaksud ja TSD: kui maksad palga LHV internetipangas makseliigiga „Palgamakse“, tekib TSD e-MTA-s ise. Programm ainult hoiatab, kui töölepinguga töötajale pole kuu jooksul palka makstud.</p>
         <div class="actions">
             <button type="submit" class="btn primary">@(form.Id is null ? "Lisa" : "Salvesta")</button>
             @if (form.Id is not null)
@@ -99,33 +71,18 @@
     </form>
 </section>
 
-<section class="sheet">
-    <h2>Maksukonto</h2>
-    <p class="lede">Maksud kantakse Maksu- ja Tolliameti ettemaksukontole sinu ettevõtte viitenumbriga. Selle leiad e-MTA-st: Maksukonto → Ettemaksukonto. Viitenumber ilmub kuu kontrolli maksejuhisesse.</p>
-    <form class="inline-form" @onsubmit="SaveReferenceAsync">
-        <input @bind="reference" inputmode="numeric" placeholder="viitenumber" aria-label="Ettemaksukonto viitenumber" />
-        <button type="submit" class="btn small">Salvesta</button>
-    </form>
-</section>
-
 @code {
-    private static readonly CultureInfo Et = CultureInfo.GetCultureInfo("et-EE");
-
     private IReadOnlyList<Person> people = [];
     private Form form = new();
-    private string? message, reference;
+    private string? message;
     private bool ok;
 
     private sealed class Form
     {
         public Guid? Id;
         public string Name { get; set; } = "";
-        public string? PersonalCode { get; set; }
         public string? Iban { get; set; }
         public ContractType Contract { get; set; } = ContractType.Employment;
-        public decimal? MonthlyGross { get; set; }
-        public int PensionPercent { get; set; } = 2;
-        public decimal TaxFreeIncome { get; set; } = 700;
         public bool IsOwner { get; set; }
         public bool SocialTaxMinimum { get; set; } = true;
     }
@@ -133,23 +90,16 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        var org = await Settings.GetAsync(await OrganizationIdAsync());
-        reference = org?.TaxReferenceNumber;
         if (people.Count == 0)
             form.IsOwner = true;
     }
 
-    private async Task LoadAsync() => people = await Payroll.PeopleAsync(await OrganizationIdAsync());
+    private async Task LoadAsync() => people = await People.PeopleAsync(await OrganizationIdAsync());
 
     private void Edit(Person p)
     {
         message = null;
-        form = new Form
-        {
-            Id = p.Id, Name = p.Name, Iban = p.Iban, Contract = p.Contract, MonthlyGross = p.MonthlyGross,
-            PensionPercent = (int)Math.Round(p.PensionRate * 100), TaxFreeIncome = p.TaxFreeIncome,
-            IsOwner = p.IsOwner, SocialTaxMinimum = p.SocialTaxMinimum,
-        };
+        form = new Form { Id = p.Id, Name = p.Name, Iban = p.Iban, Contract = p.Contract, IsOwner = p.IsOwner, SocialTaxMinimum = p.SocialTaxMinimum };
     }
 
     private void New() => form = new Form();
@@ -158,9 +108,8 @@
     {
         try
         {
-            await Payroll.SavePersonAsync(await OrganizationIdAsync(), new PersonInput(
-                form.Id, form.Name, form.PersonalCode, form.Iban, form.IsOwner, form.Contract,
-                form.MonthlyGross, form.PensionPercent / 100m, form.TaxFreeIncome, form.SocialTaxMinimum));
+            await People.SavePersonAsync(await OrganizationIdAsync(),
+                new PersonInput(form.Id, form.Name, form.Iban, form.IsOwner, form.Contract, form.SocialTaxMinimum));
             (ok, message) = (true, $"{form.Name} salvestatud.");
             form = new Form();
             await LoadAsync();
@@ -172,19 +121,9 @@
     {
         if (form.Id is not { } id)
             return;
-        await Payroll.DeactivatePersonAsync(await OrganizationIdAsync(), id);
-        (ok, message) = (true, $"{form.Name} eemaldatud. Varasemad palgad ja maksed jäävad alles.");
+        await People.DeactivatePersonAsync(await OrganizationIdAsync(), id);
+        (ok, message) = (true, $"{form.Name} eemaldatud. Varasemad maksed jäävad alles.");
         form = new Form();
         await LoadAsync();
-    }
-
-    private async Task SaveReferenceAsync()
-    {
-        try
-        {
-            await Settings.SetTaxReferenceAsync(await OrganizationIdAsync(), reference);
-            (ok, message) = (true, "Viitenumber salvestatud.");
-        }
-        catch (InvalidOperationException ex) { (ok, message) = (false, ex.Message); }
     }
 }

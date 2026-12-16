@@ -177,7 +177,7 @@ public class DocumentServiceTests
 public class MonthReportTests
 {
     [Fact]
-    public async Task Vat_estimate_uses_only_confirmed_documents()
+    public async Task Report_counts_confirmed_and_unconfirmed_documents()
     {
         using var host = new TestHost();
         var sale = await host.UploadAndProcessAsync(Bilderman.Id, "muuk.pdf", Invoices.Sale(1860m));         // KM 360
@@ -189,9 +189,7 @@ public class MonthReportTests
         var period = Period.Month(2026, 11);
         var report = MonthReport.Build(period, await host.Documents.ListAsync(Bilderman.Id, period));
 
-        Assert.Equal(360m, report.OutputVat);
-        Assert.Equal(240m, report.InputVat);
-        Assert.Equal(120m, report.Payable);
+        Assert.Equal(2, report.Rows.Count);
         Assert.Equal(1, report.UnconfirmedCount);
     }
 
@@ -211,22 +209,8 @@ public class MonthReportTests
         var period = Period.Month(2026, 11);
         var report = MonthReport.Build(period, await host.Documents.ListAsync(Bilderman.Id, period));
 
-        Assert.Equal(240m, report.InputVat);                 // mitte 480
+        Assert.Single(report.Rows);                          // mitte 2
         Assert.Equal("b.pdf", Assert.Single(report.Duplicates).FileName);
-    }
-
-    [Fact]
-    public async Task Csv_has_one_row_per_confirmed_document()
-    {
-        using var host = new TestHost();
-        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "ost.pdf", Invoices.Purchase());
-        await host.Documents.ConfirmAsync(Bilderman.Id, doc.Id);
-
-        var period = Period.Month(2026, 11);
-        var csv = System.Text.Encoding.UTF8.GetString(MonthReport.Build(period, await host.Documents.ListAsync(Bilderman.Id, period)).ToCsv());
-
-        Assert.Equal(2, csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Contains(";ost.pdf", csv);
     }
 }
 
@@ -373,7 +357,7 @@ public class CurrencyTests
     }
 
     [Fact]
-    public async Task Without_rate_invoice_is_left_out_of_the_estimate_and_can_be_refreshed()
+    public async Task Missing_rate_is_reported_and_can_be_refreshed()
     {
         using var host = new TestHost();
         host.Rates.Offline = true;
@@ -383,14 +367,12 @@ public class CurrencyTests
 
         var before = MonthReport.Build(period, await host.Documents.ListAsync(TestHost.Bilderman.Id, period));
         Assert.Equal(1, before.NonEurCount);
-        Assert.Equal(0m, before.ReverseChargeVat);
 
         host.Rates.Offline = false;
         Assert.Equal(1, await host.Documents.RefreshRatesAsync(TestHost.Bilderman.Id, period));
 
         var after = MonthReport.Build(period, await host.Documents.ListAsync(TestHost.Bilderman.Id, period));
         Assert.Equal(0, after.NonEurCount);
-        Assert.Equal(24.00m, after.ReverseChargeVat);
-        Assert.Equal(24.00m, after.InputVat);                // pöördmaksustamine: sama summa maha
+        Assert.Equal(24.00m, after.Rows.Single().Vat.ReverseChargeVat);   // pöördmaksustamine eurodes
     }
 }

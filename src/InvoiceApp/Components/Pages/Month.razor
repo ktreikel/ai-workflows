@@ -5,11 +5,8 @@
 @using System.Globalization
 @inject DocumentService Documents
 @inject OrganizationSettings Settings
-@inject GoogleConnection Google
-@inject MicrosoftConnection Ms
-@inject MonthMail Mail
 @inject BankService Bank
-@inject PayrollService Payroll
+@inject PeopleService People
 
 <PageTitle>@(period?.DisplayName ?? Key) – Arved</PageTitle>
 
@@ -45,17 +42,6 @@ else
                     </li>
                 }
             </ol>
-            @if (close.Payments.Count > 0)
-            {
-                <p class="pay">Kanna Maksu- ja Tolliameti ettemaksukontole
-                    @foreach (var pay in close.Payments)
-                    {
-                        <span><b>@pay.Amount.ToString("N2", Et) €</b> (@pay.What) hiljemalt @pay.Due.ToString("dd.MM.yyyy")</span>
-                    }
-                    @if (taxReference is not null) { <span>viitenumbriga <code>@taxReference</code>.</span> }
-                    else { <a href="inimesed">Lisa viitenumber</a> }
-                </p>
-            }
         </section>
     }
 
@@ -74,16 +60,15 @@ else
         @if (report is not null)
         {
             <aside class="month-card">
-                <h2>Käibemaks</h2>
-                <VatTotals Report="report" />
+                <h2>Enne e-arveldajat</h2>
                 @if (report.UnconfirmedCount > 0)
                 {
-                    <p class="aside warn-text">@report.UnconfirmedCount arvet on kinnitamata, nii et need ei ole veel summas.</p>
+                    <p class="aside warn-text">@report.UnconfirmedCount arvet on kinnitamata.</p>
                 }
                 @if (report.Duplicates.Count > 0)
                 {
                     <p class="aside bad-text">
-                        Topelt kinnitatud, nii et neid summas ei arvestata:
+                        Topelt kinnitatud:
                         @foreach (var d in report.Duplicates)
                         {
                             <a href="@($"dokument/{d.Id}")">@d.Counterparty() @d.Data.InvoiceNumber</a><text> </text>
@@ -94,57 +79,16 @@ else
                 @if (report.NonEurCount > 0)
                 {
                     <p class="aside warn-text">
-                        @report.NonEurCount arvel puudub Euroopa Keskpanga kurss (võrk oli maas?), nii et need ei ole summas.
+                        @report.NonEurCount arvel puudub Euroopa Keskpanga kurss (võrk oli maas?).
                         <button type="button" class="btn quiet small" @onclick="RefreshRatesAsync" disabled="@busy">Proovi uuesti</button>
                     </p>
                 }
-
-                @if (report.Summary.Count > 0)
+                @if (report.UnconfirmedCount == 0 && report.Duplicates.Count == 0 && report.NonEurCount == 0)
                 {
-                    <h3>Käsitluse kaupa</h3>
-                    <ul class="index">
-                        @foreach (var s in report.Summary)
-                        {
-                            <li><span>@VatClassifier.Label(s.Treatment)</span><span>@s.Count</span></li>
-                        }
-                    </ul>
-                    <a class="btn" href="@($"api/months/{period.Key}/csv")" download>Laadi alla CSV</a>
-
-                    <h3>Saada raamatupidajale</h3>
-                    <p class="aside">Kiri koos kokkuvõtte, CSV ja kõigi kinnitatud arvetega tehakse <b>mustandiks</b>. Saatmise otsustad sina.</p>
-                    <form class="inline-form" @onsubmit="SaveAccountantAsync">
-                        <input type="email" @bind="accountant" placeholder="raamatupidaja@firma.ee" aria-label="Raamatupidaja e-post" />
-                        @if (accountant != savedAccountant)
-                        {
-                            <button type="submit" class="btn small">Salvesta</button>
-                        }
-                    </form>
-                    @if (!string.IsNullOrWhiteSpace(savedAccountant))
-                    {
-                        <div class="actions send">
-                            @if (gmailEmail is not null)
-                            {
-                                <button type="button" class="btn primary" @onclick="GmailDraftAsync" disabled="@busy">Mustand Gmaili</button>
-                            }
-                            @if (outlookEmail is not null)
-                            {
-                                <button type="button" class="btn primary" @onclick="OutlookDraftAsync" disabled="@busy">Mustand Outlooki</button>
-                            }
-                            <a class="btn" href="@($"api/months/{period.Key}/email.eml")" download>Laadi alla e-kiri (.eml)</a>
-                        </div>
-                        <p class="aside small">.eml-fail avaneb Outlookis või Windowsi Mailis valmis kirjana, kus on vaja ainult vajutada „Saada“.</p>
-                    }
-                    @if (sendMessage is not null)
-                    {
-                        <p class="notice @(sendOk ? "good" : "bad")">@sendMessage
-                            @if (sendLink is not null)
-                            {
-                                <a href="@sendLink" target="_blank" rel="noopener">Ava mustand</a>
-                            }
-                        </p>
-                    }
+                    <p class="aside">Kõik selle kuu arved on kinnitatud.</p>
                 }
-                <p class="aside">Hinnang põhineb lihtsustatud reeglitel. Deklaratsiooni õigsuse eest vastutab ettevõte.</p>
+                <a class="btn" href="@($"earveldaja/{period.Key}")">Saada e-arveldajasse</a>
+                <p class="aside">Raamatupidamine ja deklaratsioonid käivad e-arveldajas ja e-MTA-s. Programm teeb eeltöö: arved, pangaread ja kontroll.</p>
             </aside>
         }
     </div>
@@ -159,10 +103,8 @@ else
     private IReadOnlyList<Document> documents = [];
     private MonthReport? report;
     private MonthClose? close;
-    private string? taxReference;
     private Timer? timer;
-    private string? accountant, savedAccountant, gmailEmail, outlookEmail, sendMessage, sendLink;
-    private bool busy, sendOk;
+    private bool busy;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -188,32 +130,15 @@ else
         documents = await Documents.ListAsync(orgId, period);
         report = MonthReport.Build(period, documents);
         var org = await Settings.GetAsync(orgId);
-        savedAccountant = org?.AccountantEmail;
-        accountant ??= savedAccountant;
-        gmailEmail = org?.GoogleAccountEmail;
-        outlookEmail = org?.MicrosoftAccountEmail;
-        taxReference = org?.TaxReferenceNumber;
-
         if (org is not null)
         {
             var bank = await Bank.ListAsync(orgId, period);
-            TsdReport? tsd = null;
-            string? tsdError = null;
-            try { tsd = await Payroll.BuildTsdAsync(orgId, period); }
-            catch (NotSupportedException ex) { tsdError = ex.Message; }
-            close = MonthClose.Build(org, report, documents, bank, tsd, tsdError, await Bank.PrepaymentsAsync(orgId, period));
+            var people = await People.PeopleAsync(orgId);
+            var balances = new Dictionary<Guid, decimal>();
+            foreach (var owner in people.Where(x => x.IsOwner))
+                balances[owner.Id] = await Bank.OwnerBalanceAsync(orgId, owner.Id, period.ToInclusive);
+            close = MonthClose.Build(org, report, documents, bank, people, balances, await Bank.PrepaymentsAsync(orgId, period));
         }
-    }
-
-    private async Task SaveAccountantAsync()
-    {
-        try
-        {
-            await Settings.SetAccountantEmailAsync(await OrganizationIdAsync(), accountant);
-            savedAccountant = string.IsNullOrWhiteSpace(accountant) ? null : accountant.Trim();
-            sendMessage = null;
-        }
-        catch (InvalidOperationException ex) { sendOk = false; sendMessage = ex.Message; }
     }
 
     private async Task RefreshRatesAsync()
@@ -221,40 +146,6 @@ else
         busy = true;
         await Documents.RefreshRatesAsync(await OrganizationIdAsync(), period!);
         await LoadAsync();
-        busy = false;
-    }
-
-    private async Task GmailDraftAsync()
-    {
-        busy = true;
-        sendLink = null;
-        try
-        {
-            var orgId = await OrganizationIdAsync();
-            if (!await Google.CanCreateDraftsAsync(orgId))
-                throw new InvalidOperationException("Gmail on ühendatud ainult lugemisõigusega. Ava „Too postist“, katkesta Gmaili ühendus ja ühenda uuesti – siis küsib Google ka mustandite õigust.");
-            var gmail = await Google.GetClientAsync(orgId) ?? throw new InvalidOperationException("Gmail pole ühendatud.");
-            var message = await Mail.BuildAsync(orgId, period!, savedAccountant!, gmailEmail) ?? throw new InvalidOperationException("Kinnitatud arveid pole.");
-            await gmail.CreateDraftAsync(message);
-            (sendOk, sendMessage, sendLink) = (true, "Mustand on Gmailis. Vaata üle ja vajuta „Saada“.", "https://mail.google.com/mail/#drafts");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException) { (sendOk, sendMessage) = (false, ex.Message); }
-        busy = false;
-    }
-
-    private async Task OutlookDraftAsync()
-    {
-        busy = true;
-        sendLink = null;
-        try
-        {
-            var orgId = await OrganizationIdAsync();
-            var outlook = await Ms.GetClientAsync(orgId) ?? throw new InvalidOperationException("Outlook pole ühendatud.");
-            var message = await Mail.BuildAsync(orgId, period!, savedAccountant!, outlookEmail) ?? throw new InvalidOperationException("Kinnitatud arveid pole.");
-            var link = await outlook.CreateDraftAsync(message);
-            (sendOk, sendMessage, sendLink) = (true, "Mustand on Outlookis. Vaata üle ja vajuta „Saada“.", link);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException) { (sendOk, sendMessage) = (false, ex.Message); }
         busy = false;
     }
 

@@ -29,12 +29,9 @@
         @if (previous is not null)
         {
             <h2><a href="@($"kuu/{previous.Period.Key}")">@previous.Period.DisplayName</a></h2>
-            <VatTotals Report="previous" />
-            @if (previous.UnconfirmedCount > 0)
-            {
-                <p class="aside warn-text">@previous.UnconfirmedCount arvet on kinnitamata, nii et need ei ole veel summas.</p>
-            }
-            <p class="aside">Käibedeklaratsiooni tähtaeg on @(previous.Period.ToInclusive.AddDays(20).ToString("d. MMMM", Et)).</p>
+            <p class="aside">@previous.Rows.Count arvet kinnitatud@(previous.UnconfirmedCount > 0 ? $", {previous.UnconfirmedCount} ootab ülevaatust" : "").</p>
+            <p class="aside">Kuu eeltöö (arved, pank, e-arveldaja) on vaja teha enne KMD tähtaega @(MonthClose.NextWorkday(previous.Period.ToInclusive.AddDays(20)).ToString("d. MMMM", Et)).</p>
+            <a class="btn" href="@($"kuu/{previous.Period.Key}")">Ava kuu kontroll</a>
         }
 
         @if (months.Count > 0)

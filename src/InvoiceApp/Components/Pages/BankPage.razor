@@ -4,7 +4,7 @@
 @inherits OrgComponentBase
 @using System.Globalization
 @inject BankService Bank
-@inject PayrollService Payroll
+@inject PeopleService People
 @inject OrganizationSettings Settings
 @inject IStructuredAiFactory AiFactory
 
@@ -183,7 +183,7 @@ else
             <dt>Laekumised</dt><dd>@rows.Where(r => r.Amount > 0).Sum(r => r.Amount).ToString("N2", Et)</dd>
             <dt>Väljaminekud</dt><dd>@rows.Where(r => r.Amount < 0).Sum(r => -r.Amount).ToString("N2", Et)</dd>
         </dl>
-        <p class="actions"><a class="btn" href="@($"kuu/{period.Key}")">Kuu kontroll</a> <a class="btn quiet" href="@($"tsd/{period.Key}")">Palk ja TSD</a></p>
+        <p class="actions"><a class="btn" href="@($"kuu/{period.Key}")">Kuu kontroll</a> <a class="btn quiet" href="@($"earveldaja/{period.Key}")">e-arveldaja</a></p>
     }
     else
     {
@@ -221,7 +221,7 @@ else
     {
         var orgId = await OrganizationIdAsync();
         rows = await Bank.ListAsync(orgId, period!);
-        people = await Payroll.PeopleAsync(orgId);
+        people = await People.PeopleAsync(orgId);
         var org = await Settings.GetAsync(orgId);
         aiAvailable = org is not null && AiFactory.Create(org) is not null;
         autoAi = org?.AutoAiBank ?? false;
@@ -380,7 +380,7 @@ else
     {
         BankKind.PurchaseInvoice => "Firma ost. Arve peab olema programmis – kui pole, otsi postist või lohista PDF kuu lehele.",
         BankKind.ExpenseWithoutInvoice => "Firma kulu, millele arvet ei tulegi (riigilõiv, parkimisautomaat). Pane märkusesse, mis see oli.",
-        BankKind.Salary => "Netopalk. Brutopalk ja maksud arvutatakse lehel „Palk ja TSD“; programm kontrollib, et neto klapib.",
+        BankKind.Salary => "Netopalk töötajale. Maksa LHV-s makseliigiga „Palgamakse“, siis tekib TSD e-MTA-s ise.",
         BankKind.Dividend => "Dividend osanikule: ettevõte maksab tulumaksu 22/78 (TSD lisa 7). Vaja on osanike otsust.",
         BankKind.ExpenseReimbursement => "Maksid firma kulu oma rahaga ja firma hüvitab. Seo arvega (firma nimel) – siis on hüvitis maksuvaba.",
         BankKind.Mileage => "Isikliku auto hüvitis sõidupäeviku järgi: maksuvaba kuni 0,50 €/km ja 550 € kuus, ülejääk on erisoodustus.",

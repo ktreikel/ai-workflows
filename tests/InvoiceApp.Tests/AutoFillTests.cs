@@ -20,10 +20,10 @@ sealed class FakeAi(Func<string, object> answer) : IStructuredAi
 
 public class AutoFillTests
 {
-    static (BankService Bank, PayrollService Payroll) Services(TestHost host)
+    static (BankService Bank, PeopleService Payroll) Services(TestHost host)
     {
         var bank = new BankService(host.Db, TimeProvider.System);
-        return (bank, new PayrollService(host.Db, new EphemeralDataProtectionProvider(), bank));
+        return (bank, new PeopleService(host.Db));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class AutoFillTests
     {
         using var host = new TestHost();
         var (bank, payroll) = Services(host);
-        var kert = await payroll.SavePersonAsync(Bilderman.Id, new PersonInput(null, "Kert Treikelder", null, "EE001", true, InvoiceCollector.Payroll.ContractType.Employment, 2000m, 0.02m, 700m, true));
+        var kert = await payroll.SavePersonAsync(Bilderman.Id, new PersonInput(null, "Kert Treikelder", "EE001", true, ContractType.Employment, true));
         await bank.ImportAsync(Bilderman.Id, Camt.Statement(
             ("2026-11-05", -1657.84m, "KERT TREIKELDER", "november"),
             ("2026-11-06", -35.20m, null, "(..4411) 2026-11-06 PRISMA Tallinn"),

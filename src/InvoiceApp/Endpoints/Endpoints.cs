@@ -91,31 +91,5 @@ public static class FileEndpoints
             var bytes = doc is null ? null : await docs.ReadPdfAsync(user.OrganizationId(), id, ct);
             return bytes is null ? Results.NotFound() : Results.File(bytes, DocumentService.ContentType(doc!));
         });
-
-        api.MapGet("/months/{key}/csv", async (string key, ClaimsPrincipal user, DocumentService docs, CancellationToken ct) =>
-        {
-            Period period;
-            try { period = Period.Parse(key); }
-            catch (FormatException) { return Results.BadRequest(); }
-
-            var report = MonthReport.Build(period, await docs.ListAsync(user.OrganizationId(), period, ct));
-            return Results.File(report.ToCsv(), "text/csv; charset=utf-8", $"kaibemaks-{period.Key}.csv");
-        });
-
-        // Kiri raamatupidajale .eml-failina – Outlook / Windowsi Mail avab selle mustandina.
-        api.MapGet("/months/{key}/email.eml", async (string key, ClaimsPrincipal user, OrganizationSettings settings, MonthMail mail, CancellationToken ct) =>
-        {
-            Period period;
-            try { period = Period.Parse(key); }
-            catch (FormatException) { return Results.BadRequest(); }
-
-            var org = await settings.GetAsync(user.OrganizationId(), ct);
-            if (org?.AccountantEmail is not { } to)
-                return Results.BadRequest("Raamatupidaja e-post on seadistamata.");
-            var message = await mail.BuildAsync(user.OrganizationId(), period, to, ct: ct);
-            return message is null
-                ? Results.NotFound()
-                : Results.File(MonthMail.ToEml(message), "message/rfc822", $"arved-{period.Key}.eml");
-        });
     }
 }

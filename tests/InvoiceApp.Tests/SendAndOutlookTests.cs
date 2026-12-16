@@ -9,50 +9,6 @@ using static InvoiceApp.Tests.TestHost;
 
 namespace InvoiceApp.Tests;
 
-public class MonthMailTests
-{
-    [Fact]
-    public async Task Email_has_confirmed_invoices_csv_and_opens_as_draft()
-    {
-        using var host = new TestHost();
-        var settings = new OrganizationSettings(host.Db, new EphemeralDataProtectionProvider());
-        var doc = await host.UploadAndProcessAsync(Bilderman.Id, "ost.pdf", Invoices.Purchase());
-        await host.Documents.ConfirmAsync(Bilderman.Id, doc.Id);
-        await host.UploadAndProcessAsync(Bilderman.Id, "kinnitamata.pdf", Invoices.Purchase(number: "X-9"));
-
-        var mail = new MonthMail(host.Documents, host.Files, settings);
-        var message = (await mail.BuildAsync(Bilderman.Id, Period.Month(2026, 11), "rp@naide.ee"))!;
-
-        Assert.Equal("rp@naide.ee", message.To.Mailboxes.Single().Address);
-        var files = message.Attachments.OfType<MimePart>().Select(a => a.FileName).ToList();
-        Assert.Equal(2, files.Count);                                     // 1 kinnitatud arve + CSV
-        Assert.Contains("kaibemaks-2026-11.csv", files);
-
-        var eml = Encoding.UTF8.GetString(MonthMail.ToEml(message));
-        Assert.Contains("X-Unsent: 1", eml);                              // Outlook avab mustandina
-    }
-
-    [Fact]
-    public async Task No_email_without_confirmed_invoices()
-    {
-        using var host = new TestHost();
-        var mail = new MonthMail(host.Documents, host.Files, new OrganizationSettings(host.Db, new EphemeralDataProtectionProvider()));
-
-        Assert.Null(await mail.BuildAsync(Bilderman.Id, Period.Month(2026, 11), "rp@naide.ee"));
-    }
-
-    [Fact]
-    public async Task Accountant_email_is_validated()
-    {
-        using var host = new TestHost();
-        var settings = new OrganizationSettings(host.Db, new EphemeralDataProtectionProvider());
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => settings.SetAccountantEmailAsync(Bilderman.Id, "pole aadress"));
-        await settings.SetAccountantEmailAsync(Bilderman.Id, " rp@naide.ee ");
-        Assert.Equal("rp@naide.ee", (await settings.GetAsync(Bilderman.Id))!.AccountantEmail);
-    }
-}
-
 public class MicrosoftConnectionTests
 {
     sealed class Http(HttpMessageHandler handler) : IHttpClientFactory

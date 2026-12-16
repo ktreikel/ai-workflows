@@ -1,5 +1,4 @@
 using InvoiceCollector.Bank;
-using InvoiceCollector.Payroll;
 using Microsoft.AspNetCore.Identity;
 
 namespace InvoiceApp.Data;
@@ -52,16 +51,10 @@ public sealed class Organization
     /// <summary>Gmaili otsingu märksõnad, üks rea kohta. null = vaikimisi märksõnad.</summary>
     public string? GmailKeywords { get; set; }
 
-    /// <summary>Kellele kuu arved saadetakse (mustandina – saadab kasutaja ise).</summary>
-    public string? AccountantEmail { get; set; }
-
     /// <summary>Microsofti (Outlook) rakenduse ID kasutaja enda Entra ID registreeringust.</summary>
     public string? MicrosoftClientId { get; set; }
     public string? MicrosoftTokenProtected { get; set; }
     public string? MicrosoftAccountEmail { get; set; }
-
-    /// <summary>Ettemaksukonto viitenumber (e-MTA → Maksukonto). Näidatakse maksude tasumise juhises.</summary>
-    public string? TaxReferenceNumber { get; set; }
 
     /// <summary>e-arveldaja API võti (id, avalik võti, parool) krüpteeritult JSON-ina.</summary>
     public string? EArveldajaKeyProtected { get; set; }
@@ -285,55 +278,31 @@ public sealed class BankTransaction
     public DateTimeOffset ImportedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// <summary>Töötaja või juhatuse liige – palga ja erisoodustuste arvutamiseks.</summary>
+/// <summary>Kuidas inimene firmalt tasu saab (pangaridade selgitamiseks ja sotsiaalmaksu miinimumi hoiatuseks).</summary>
+public enum ContractType
+{
+    /// <summary>Tööleping: sotsiaalmaks vähemalt kuumääralt.</summary>
+    Employment,
+
+    /// <summary>Juhatuse liikme leping: sotsiaalmaksu miinimumi pole.</summary>
+    BoardMember,
+}
+
+/// <summary>
+/// Töötaja või omanik – et pangaread (palk, dividend, kuluhüvitis, omaniku laen) saaks inimesega siduda.
+/// Isikukoode ega palgaandmeid ei hoita: palgamaksud ja TSD tulevad pangast (LHV palgamakse) või e-arveldajast.
+/// </summary>
 public sealed class Person
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OrganizationId { get; set; }
     public required string Name { get; set; }
-    /// <summary>Isikukood krüpteeritult – TSD-s on seda vaja, aga lahtiselt andmebaasis ei hoita.</summary>
-    public string? PersonalCodeProtected { get; set; }
-    public string? PersonalCodeHint { get; set; }
     public string? Iban { get; set; }
     public bool IsOwner { get; set; }
     public ContractType Contract { get; set; } = ContractType.Employment;
-    /// <summary>Brutopalk kuus vaikimisi (saab iga kuu muuta).</summary>
-    public decimal? MonthlyGross { get; set; }
-    /// <summary>II sammas: 0, 0,02, 0,04 või 0,06.</summary>
-    public decimal PensionRate { get; set; } = 0.02m;
-    /// <summary>Maksuvaba tulu avalduse järgi (0 = avaldust pole).</summary>
-    public decimal TaxFreeIncome { get; set; }
-    /// <summary>Sotsiaalmaksu miinimum kehtib (töölepingu puhul üldjuhul jah; erandid SMS § 2 lg 2).</summary>
+    /// <summary>Sotsiaalmaksu miinimum kehtib (töölepingu puhul üldjuhul jah; erandid SMS § 2 lg 4).</summary>
     public bool SocialTaxMinimum { get; set; } = true;
     public bool Active { get; set; } = true;
-}
-
-/// <summary>Kuu palk ühele inimesele. TSD on kassapõhine: kuu = millal välja maksti.</summary>
-public sealed class PayrollEntry
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid OrganizationId { get; set; }
-    public Guid PersonId { get; set; }
-    /// <summary>Väljamakse kuu „2026-12“.</summary>
-    public required string PaidPeriod { get; set; }
-    /// <summary>Mis kuu töö eest „2026-11“.</summary>
-    public required string WorkPeriod { get; set; }
-    public decimal Gross { get; set; }
-    public string? Note { get; set; }
-}
-
-/// <summary>Sõidupäeviku rida isikliku auto hüvitise jaoks (Vabariigi Valitsuse määrus nr 164).</summary>
-public sealed class Trip
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid OrganizationId { get; set; }
-    public Guid PersonId { get; set; }
-    public DateOnly Date { get; set; }
-    public required string Route { get; set; }
-    public required string Purpose { get; set; }
-    public decimal Kilometres { get; set; }
-    public int? OdometerStart { get; set; }
-    public int? OdometerEnd { get; set; }
 }
 
 /// <summary>Tarnija → e-arveldaja ostuartikkel ja kulukonto. Valitakse üks kord, edaspidi läheb arve ise õigesse kohta.</summary>

@@ -1,6 +1,5 @@
 using System.Text;
 using InvoiceCollector.Bank;
-using InvoiceCollector.Payroll;
 
 namespace InvoiceCollector.Tests;
 
@@ -182,75 +181,5 @@ public class BankMatcherTests
         var s = BankMatcher.Suggest(Row(-30m, "TELIA EESTI AS"), twins, [], [], "Bilderman grupp OÜ");
         Assert.False(s.Certain);
         Assert.Contains("vali õige", s.Reason);
-    }
-}
-
-public class EstonianPayrollTests
-{
-    static readonly TaxYear Y2026 = TaxYear.For(2026), Y2027 = TaxYear.For(2027);
-
-    [Fact]
-    public void Employment_2000_gross_with_tax_free_income_and_pension()
-    {
-        var r = EstonianPayroll.Calculate(new PayrollInput(2000m, ContractType.Employment, 0.02m, 700m, true), Y2026);
-        Assert.Equal(40m, r.Pension);
-        Assert.Equal(32m, r.UnemploymentEmployee);
-        Assert.Equal(270.16m, r.IncomeTax);          // (2000 − 40 − 32 − 700) × 22%
-        Assert.Equal(1657.84m, r.Net);
-        Assert.Equal(660m, r.SocialTax);
-        Assert.Equal(16m, r.UnemploymentEmployer);
-        Assert.Equal(1018.16m, r.TaxesToPay);
-    }
-
-    [Fact]
-    public void Low_salary_pays_social_tax_minimum_like_mta_example()
-    {
-        // MTA juhend, „Näide 3. Töötasu alla sotsiaalmaksu kuumäära“: 600 € bruto, II sammas 2%, avaldus 700 €.
-        var r = EstonianPayroll.Calculate(new PayrollInput(600m, ContractType.Employment, 0.02m, 700m, true), Y2026);
-        Assert.Equal(0m, r.IncomeTax);
-        Assert.Equal(578.40m, r.TaxFreeApplied);     // maksuvaba tulu ainult väljamakse ulatuses
-        Assert.Equal(886m, r.SocialTaxBase);
-        Assert.Equal(292.38m, r.SocialTax);
-        Assert.Equal(312.18m, EstonianPayroll.Calculate(new PayrollInput(600m, ContractType.Employment, 0.02m, 700m, true), Y2027).SocialTax);
-    }
-
-    [Fact]
-    public void Board_member_has_no_unemployment_insurance_or_minimum()
-    {
-        var r = EstonianPayroll.Calculate(new PayrollInput(1000m, ContractType.BoardMember, 0m, 0m, true), Y2026);
-        Assert.Equal((0m, 220m, 780m, 330m, 0m), (r.UnemploymentEmployee, r.IncomeTax, r.Net, r.SocialTax, r.UnemploymentEmployer));
-    }
-
-    [Theory]
-    [InlineData(1657.84)]
-    [InlineData(500)]
-    [InlineData(3333.33)]
-    public void Gross_from_net_round_trips(decimal net)
-    {
-        var template = new PayrollInput(0, ContractType.Employment, 0.02m, 700m, true);
-        var gross = EstonianPayroll.GrossFromNet(net, template, Y2026);
-        if (gross is { } g)
-            Assert.Equal(net, EstonianPayroll.Calculate(template with { Gross = g }, Y2026).Net);
-        Assert.Equal(2000m, EstonianPayroll.GrossFromNet(1657.84m, template, Y2026));
-    }
-
-    [Fact]
-    public void Benefit_dividend_and_mileage_match_mta_examples()
-    {
-        var b = EstonianPayroll.Benefit(372.40m, Y2026);               // MTA: uus 190 kW auto
-        Assert.Equal((105.04m, 157.56m), (b.IncomeTax, b.SocialTax));
-        Assert.Equal(1692.31m, Y2026.CorporateTaxOnNet(6000m));         // MTA: 6000 × 22/78
-
-        var m = EstonianPayroll.Mileage(1500m, 750m, Y2026);            // MTA: 1500 km × 0,50 = 750, piir 550
-        Assert.Equal((550m, 200m), (m.TaxFree, m.Excess));
-        Assert.Equal(0m, EstonianPayroll.Mileage(400m, 200m, Y2026).Excess);
-    }
-
-    [Fact]
-    public void Unknown_years_are_refused_rather_than_guessed()
-    {
-        Assert.Throws<NotSupportedException>(() => TaxYear.For(2025));
-        Assert.Throws<NotSupportedException>(() => TaxYear.For(2028));
-        Assert.Throws<ArgumentOutOfRangeException>(() => EstonianPayroll.Calculate(new PayrollInput(1000m, ContractType.Employment, 0.03m, 0, true), Y2026));
     }
 }
