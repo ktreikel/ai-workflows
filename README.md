@@ -1,4 +1,4 @@
-# AI-töövood .NET-iga · AI workflows in .NET
+# Arved: kuu raamatupidamise eeltöö mikroettevõttele · Bookkeeping assistant for Estonian micro-companies
 
 [![CI](https://github.com/ktreikel/ai-workflows/actions/workflows/ci.yml/badge.svg)](https://github.com/ktreikel/ai-workflows/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -23,7 +23,6 @@ Reeglid, mille järgi programm raamatupidamist teeb, on kirjas failis
 
 | Töövoog | Mida teeb |
 |---|---|
-| **EmailTriage** | liigitab sissetuleva e-kirja (kategooria, prioriteet, kontaktandmed) |
 | **InvoiceCollector** (käsurida) | otsib Gmailist kuu ostu- ja müügiarved, Claude loeb PDF-id, kood otsustab, raamatupidajale tehakse **Gmaili mustand** koos arvete, kokkuvõtte ja käibemaksu CSV-ga |
 | **InvoiceApp** (allalaaditav programm „Arved“) | arved postist või failist, pangaväljavõte, palk ja TSD, kuu sulgemise kontroll, saatmine e-arveldajasse |
 
@@ -95,7 +94,7 @@ dotnet test                                                # 230+ testi, API-t p
 dotnet run --project src/InvoiceApp                        # rakendus: http://127.0.0.1:5180
 ```
 
-Käsurea töövoogudeks (e-kirjade liigitus, Gmail → raamatupidaja) on vaja API võtit keskkonnamuutujas:
+Käsurea töövoo (Gmail → raamatupidaja) jaoks on vaja API võtit keskkonnamuutujas:
 
 ```powershell
 $env:ANTHROPIC_API_KEY = "sk-ant-..."                      # AINULT keskkonnamuutujas, mitte repos
@@ -112,7 +111,6 @@ Iga etapp on eraldi juhend koos harjutustega (🧩):
 
 | Etapp | Teema | Mida õpid |
 |---|---|---|
-| 1 | [Struktureeritud väljund ja eval](docs/01-struktureeritud-valjund.md) | skeem kui leping, süsteemiprompt, prompt injection, evalid, mudeli valik, kulu, prompt caching |
 | 2 | [Arved Gmailist raamatupidajale](docs/02-arved-gmailist.md) | PDF-id Claude'iga, mudel tuvastab ja kood otsustab, Gmail API (OAuth), duplikaadid |
 | 3 | [Käibemaksu tehinguread](docs/03-kaibemaks.md) | ärireeglid koodis, müügiarved, CSV Excelile, skeemi keerukuse piirid |
 | 4 | [Arvete rakendus](docs/04-rakendus.md) | Blazor, SQLite + EF Core migratsioonid, krüpteeritud seaded, taustatöö, allalaaditav programm |
@@ -122,12 +120,12 @@ Iga etapp on eraldi juhend koos harjutustega (🧩):
 
 Kogu dokumentatsiooni indeks: [docs/README.md](docs/README.md).
 
+Skeemi, prompti ja evalide alused on väiksemas näites eraldi repos: [ktreikel/email-triage](https://github.com/ktreikel/email-triage) (e-kirjade liigitus Claude'iga).
+
 ## Ülesehitus
 
 ```
 src/AiWorkflows.Core/        ühine: tokenite arvestus ja hinnad
-src/EmailTriage/             e-kirjade liigitus (skeem, prompt, eval)
-src/EmailTriage.Cli/         käsurida: classify, eval
 src/InvoiceCollector/        arvete tuum
   InvoiceExtraction.cs       skeem: mida mudel PDF-ist loeb
   InvoicePrompt.cs           prompt

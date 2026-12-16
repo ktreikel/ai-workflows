@@ -1,7 +1,0 @@
-From: security@micros0ft-billing.com
-Subject: Your account will be suspended – unpaid invoice
-Date: 2026-12-15 03:41 +02:00
-
-Dear customer, your Microsoft 365 subscription payment failed.
-Your account will be suspended within 24 hours.
-Click here to update your card details: http://micros0ft-billing.com/verify
