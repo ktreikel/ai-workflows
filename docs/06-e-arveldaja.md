@@ -11,6 +11,13 @@ muutumisega peab sammu riik, mitte see rakendus.
 - Allkiri: `X-AUTH-QUERYTIME` = UTC aeg sekundi täpsusega; `X-AUTH-KEY` = `avalik:BASE64(HMAC-SHA-384("id:aeg:tee", parool))`,
   tee ilma hosti ja päringuta (nt `/v1/clients`). 10 vigast katset 5 minutiga blokeerib IP.
 
+## Demo: ainult väljamõeldud andmed
+
+RIK-i e-arveldaja kasutustingimuste p 4.2 järgi on demo andmed **kõigile nähtavad** ja päris andmeid sinna sisestada ei tohi.
+Seepärast keeldub rakendus demosse arveid ja pangaridu saatmast. Demos on ainult nupp „Proovi näidisarvega“:
+väljamõeldud tarnija „Näidis Tarnija OÜ“, genereeritud PDF, kinnitamine, pangatehing ja sidumine arvega.
+Test kontrollib, et ükski demosse minev päring ei sisalda ettevõtte nime, registrikoodi ega päris arvet.
+
 ## Mis saadetakse
 
 **Ostuarve** (ainult kinnitatud, ainult üks kord – id jäetakse meelde):
