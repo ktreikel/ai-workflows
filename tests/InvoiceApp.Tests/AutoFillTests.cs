@@ -11,7 +11,7 @@ sealed class FakeAi(Func<string, object> answer) : IStructuredAi
 {
     public List<string> Prompts { get; } = [];
 
-    public Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class
+    public Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class, new()
     {
         Prompts.Add(user);
         return Task.FromResult((T)answer(user));

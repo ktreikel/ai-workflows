@@ -15,12 +15,12 @@ namespace InvoiceCollector.Ai;
 /// </summary>
 public interface IStructuredAi
 {
-    Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class;
+    Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class, new();
 }
 
 public sealed class ClaudeStructuredAi(AnthropicClient client, string model, int maxTokens = 4096) : IStructuredAi
 {
-    public async Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class
+    public async Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class, new()
     {
         var parameters = new MessageCreateParams
         {
@@ -44,7 +44,7 @@ public sealed class ClaudeStructuredAi(AnthropicClient client, string model, int
 
 public sealed class OpenAiStructuredAi(HttpClient http, OpenAiOptions options) : IStructuredAi
 {
-    public async Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class
+    public async Task<T> AskAsync<T>(string system, string user, CancellationToken ct = default) where T : class, new()
     {
         var schema = StrictSchemaOf<T>();
         JsonNode responseFormat = options.StrictSchema
@@ -83,7 +83,7 @@ public sealed class OpenAiStructuredAi(HttpClient http, OpenAiOptions options) :
     }
 
     /// <summary>Range skeem (OpenAI strict): kõik väljad nõutud, valikulised nullitavad.</summary>
-    public static JsonObject StrictSchemaOf<T>()
+    public static JsonObject StrictSchemaOf<T>() where T : class, new()
     {
         var schema = JsonSerializer.SerializeToNode(StructuredOutput.CreateJsonFormat<T>().Schema)!.AsObject();
         MakeStrict(schema);
