@@ -14,6 +14,9 @@ public sealed record BenefitLine(Person? Person, string What, BenefitTax Tax, st
 
 public sealed record MileageLine(Person Person, string ForPeriod, int Trips, MileageResult Result);
 
+/// <summary>Töölepinguga töötaja, kellele sel kuul palka ei makstud: sotsiaalmaks kuumääralt (SMS § 2 lg 2).</summary>
+public sealed record MinimumSocialTaxLine(Person Person, decimal Base, decimal SocialTax);
+
 /// <summary>
 /// Kuu TSD: mida e-MTA-sse sisestada ja kui palju maksukontole kanda. TSD on kassapõhine –
 /// arvesse läheb see, mis sel kuul välja maksti (pangaväljavõte), mitte see, mis kuu eest.
@@ -26,19 +29,21 @@ public sealed record TsdReport(
     IReadOnlyList<DividendLine> Dividends,
     IReadOnlyList<BenefitLine> Benefits,
     IReadOnlyList<MileageLine> Mileage,
+    IReadOnlyList<MinimumSocialTaxLine> MinimumSocialTax,
     IReadOnlyList<Finding> Findings)
 {
     public decimal IncomeTaxWithheld => Payroll.Sum(p => p.Result.IncomeTax);
     public decimal Pension => Payroll.Sum(p => p.Result.Pension);
     public decimal UnemploymentEmployee => Payroll.Sum(p => p.Result.UnemploymentEmployee);
     public decimal UnemploymentEmployer => Payroll.Sum(p => p.Result.UnemploymentEmployer);
-    public decimal SocialTax => Payroll.Sum(p => p.Result.SocialTax) + Benefits.Sum(b => b.Tax.SocialTax);
+    public decimal SocialTax => Payroll.Sum(p => p.Result.SocialTax) + Benefits.Sum(b => b.Tax.SocialTax) + MinimumSocialTax.Sum(m => m.SocialTax);
     /// <summary>Ettevõtte tulumaks: dividendid (lisa 7) ja erisoodustused (lisa 4).</summary>
     public decimal CorporateIncomeTax => Dividends.Sum(d => d.CorporateTax) + Benefits.Sum(b => b.Tax.IncomeTax);
 
     public decimal Total => IncomeTaxWithheld + Pension + UnemploymentEmployee + UnemploymentEmployer + SocialTax + CorporateIncomeTax;
 
-    public bool IsEmpty => Payroll.Count == 0 && Dividends.Count == 0 && Benefits.Count == 0 && Mileage.Count == 0;
+    /// <summary>TSD-d pole vaja: väljamakseid, erisoodustusi ega sotsiaalmaksu miinimumkohustust pole.</summary>
+    public bool IsEmpty => Payroll.Count == 0 && Dividends.Count == 0 && Benefits.Count == 0 && Mileage.Count == 0 && MinimumSocialTax.Count == 0;
 
     /// <summary>TSD tähtaeg: järgmise kuu 10. (nädalavahetusel järgmine tööpäev).</summary>
     public DateOnly DueDate => Deadlines.NextWorkday(new DateOnly(Period.From.Year, Period.From.Month, 10).AddMonths(1));
@@ -92,11 +97,16 @@ public sealed record TsdReport(
             findings.Add(new(Severity.Warn,
                 $"{line.Person.Name}: palk on sisestatud, aga pangas pole sel kuul palgamakset ({Money(line.Result.Net)} €). TSD on kassapõhine – deklareeri palk kuus, millal see välja maksti."));
         }
-        foreach (var p in people.Where(p => p is { Active: true, Contract: ContractType.Employment, SocialTaxMinimum: true }
-                                            && !lines.Any(l => l.Person.Id == p.Id)))
+        // Väljamakseta kuul tuleb töölepinguga töötaja eest siiski deklareerida ja tasuda sotsiaalmaks kuumääralt
+        // (MTA, „Näide 4. Palgata puhkus“), välja arvatud SMS § 2 lg 4 erandid – need märgitakse inimese juures.
+        var minimum = people.Where(p => p is { Active: true, Contract: ContractType.Employment, SocialTaxMinimum: true }
+                                        && !lines.Any(l => l.Person.Id == p.Id))
+            .Select(p => new MinimumSocialTaxLine(p, year.SocialTaxMonthlyBase, TaxYear.Round(year.SocialTaxMonthlyBase * year.SocialTax)))
+            .ToList();
+        foreach (var m in minimum)
         {
             findings.Add(new(Severity.Warn,
-                $"{p.Name}: töölepinguga töötajale pole sel kuul palka makstud. Sotsiaalmaksu miinimum ({Money(year.SocialTaxMonthlyBase)} € × 33% = {Money(TaxYear.Round(year.SocialTaxMonthlyBase * year.SocialTax))} €) võib siiski kehtida – vt MTA juhend „Sotsiaalmaksu minimaalne kohustus“."));
+                $"{m.Person.Name}: töölepinguga töötajale pole sel kuul palka makstud, aga sotsiaalmaks kuumääralt ({Money(m.Base)} € × 33% = {Money(m.SocialTax)} €) tuleb deklareerida ja tasuda. Kui kehtib erand (nt töötaja oli terve kuu palgata puhkusel lapsehoolduseks), märgi see lehel Inimesed."));
         }
 
         // ── Dividendid (lisa 7) ───────────────────────────────────────────────
@@ -153,15 +163,15 @@ public sealed record TsdReport(
         // ── Omaniku arvelduskonto ─────────────────────────────────────────────
         foreach (var (personId, balance) in ownerBalances.Where(b => b.Value < 0))
         {
-            findings.Add(new(Severity.Warn,
-                $"{PersonOf(personId)?.Name ?? "Omanik"} võlgneb firmale {Money(-balance)} € (laen omanikule või isiklikud ostud). Hoia laenulepingut ja tagasimakseid; kui tagasimaksmist ei toimu, võib MTA lugeda selle maksustatavaks väljamakseks. Aruta raamatupidajaga."));
+            findings.Add(new(Severity.Bad,
+                $"{PersonOf(personId)?.Name ?? "Omanik"} võlgneb firmale {Money(-balance)} € (laen omanikule või tagasi maksmata isiklikud ostud). Äriseadustiku § 159 järgi ei tohi osaühing anda laenu osanikule, kellel on üle 5% osakapitalist. Maksa summa firmale tagasi või aruta raamatupidajaga (dividend, erisoodustus)."));
         }
 
         var unconfirmed = bank.Count(t => !t.Confirmed && (t.Kind == BankKind.Unexplained || t.PersonId is not null));
         if (unconfirmed > 0)
             findings.Insert(0, new(Severity.Warn, $"{unconfirmed} pangarida on selgitamata või kinnitamata – TSD võib olla puudulik.", $"pank/{period.Key}"));
 
-        return new TsdReport(period, year, lines, dividends, benefits, mileage, findings);
+        return new TsdReport(period, year, lines, dividends, benefits, mileage, minimum, findings);
     }
 
     public static PayrollInput Input(Person p, decimal gross) =>

@@ -171,8 +171,22 @@ public class TsdTests
 
         Assert.Equal(-250m, await bank.OwnerBalanceAsync(Bilderman.Id, kert, new DateOnly(2026, 12, 31)));
         var tsd = await payroll.BuildTsdAsync(Bilderman.Id, Period.Month(2026, 12));
-        Assert.Contains(tsd.Findings, f => f.Text.Contains("võlgneb firmale 250,00"));
+        Assert.Contains(tsd.Findings, f => f.Severity == Severity.Bad && f.Text.Contains("võlgneb firmale 250,00") && f.Text.Contains("§ 159"));
         Assert.Contains(tsd.Findings, f => f.Severity == Severity.Bad && f.Text.Contains("Kuluhüvitis"));
+    }
+
+    [Fact]
+    public async Task Employee_without_pay_still_owes_minimum_social_tax()
+    {
+        using var host = new TestHost();
+        var (_, payroll) = Services(host);
+        await payroll.SavePersonAsync(Bilderman.Id, Kert());
+
+        var tsd = await payroll.BuildTsdAsync(Bilderman.Id, Period.Month(2027, 1));
+
+        Assert.False(tsd.IsEmpty);                                        // TSD tuleb esitada
+        Assert.Equal(312.18m, tsd.MinimumSocialTax.Single().SocialTax);   // 946 × 33%
+        Assert.Equal(312.18m, tsd.Total);
     }
 
     [Fact]

@@ -70,7 +70,15 @@ public sealed record MonthClose(Period Period, IReadOnlyList<CheckItem> Items, I
         var kmdDue = Deadlines.NextWorkday(new DateOnly(p.From.Year, p.From.Month, 20).AddMonths(1));
         if (string.IsNullOrEmpty(org.VatNumber))
         {
-            items.Add(new(CheckState.NotNeeded, "Käibedeklaratsioon (KMD)", "Ettevõttel pole KMKR numbrit – KMD-d ei esitata."));
+            // Mitte-KMKR ettevõte, kes ostab välismaalt teenuseid ilma KM-ita: KMS § 21 järgi võib tekkida
+            // piiratud maksukohustuslasena registreerimise ja pöördmaksustamise kohustus.
+            var foreignServices = confirmed.Where(d => d.Direction == InvoiceDirection.Purchase
+                                                       && d.Vat().Treatment is VatTreatment.EuReverseCharge or VatTreatment.NonEuReverseCharge).ToList();
+            items.Add(foreignServices.Count == 0
+                ? new(CheckState.NotNeeded, "Käibedeklaratsioon (KMD)", "Ettevõttel pole KMKR numbrit – KMD-d ei esitata.")
+                : new(CheckState.Problem, "Käibedeklaratsioon (KMD)",
+                    $"Ettevõttel pole KMKR numbrit, aga sel kuul on {foreignServices.Count} välismaist ostu ilma KM-ita (nt {foreignServices[0].Counterparty()}). Teatud teenuste (nt reklaam, tarkvara litsents) saamisel tekib piiratud maksukohustuslasena registreerimise kohustus (KMS § 21) ja KM tuleb pöördmaksustada. Kontrolli raamatupidajaga.",
+                    $"kuu/{p.Key}"));
         }
         else
         {
@@ -94,7 +102,7 @@ public sealed record MonthClose(Period Period, IReadOnlyList<CheckItem> Items, I
         {
             var bad = tsd.Findings.Count(f => f.Severity == Severity.Bad);
             items.Add(tsd.IsEmpty && bad == 0
-                ? new(CheckState.NotNeeded, "Tulu- ja sotsiaalmaks (TSD)", "Sel kuul pole palka, dividende ega erisoodustusi välja makstud. Kui töötajaid pole, ei pea TSD-d esitama.", $"tsd/{p.Key}")
+                ? new(CheckState.NotNeeded, "Tulu- ja sotsiaalmaks (TSD)", "Sel kuul pole väljamakseid, erisoodustusi ega töölepinguga töötajat, kelle eest maksta sotsiaalmaksu miinimumi – TSD-d ei pea esitama.", $"tsd/{p.Key}")
                 : new(bad > 0 ? CheckState.Problem : CheckState.Todo, "Tulu- ja sotsiaalmaks (TSD)",
                     $"Tasuda {Money(tsd.Total)} €, esitada ja tasuda {tsd.DueDate:dd.MM.yyyy}." + (bad > 0 ? $" {bad} probleemi vajab lahendamist." : ""),
                     $"tsd/{p.Key}"));

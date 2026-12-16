@@ -97,6 +97,16 @@ else
                     </form>
                 }
 
+                @if (report.MinimumSocialTax.Count > 0)
+                {
+                    <p class="notice warn">Sotsiaalmaks kuumääralt (palka ei makstud):
+                        @foreach (var m in report.MinimumSocialTax)
+                        {
+                            <span>@m.Person.Name – @M(m.SocialTax) € </span>
+                        }
+                    </p>
+                }
+
                 @if (report.Dividends.Count > 0)
                 {
                     <h2>Dividendid <span class="count">TSD lisa 7</span></h2>
@@ -201,6 +211,10 @@ else
                                 else { <span class="bad-text">puudub (lisa lehel Inimesed)</span> },
                                 @(l.Person.Contract == ContractType.Employment ? "väljamakse liik 10 (töötasu)" : "juhatuse liikme tasu"),
                                 bruto <b>@M(l.Result.Gross)</b>, maksuvaba tulu @M(l.Result.TaxFreeApplied), II sammas @((l.Person.PensionRate * 100).ToString("0"))%@(salaryDates.TryGetValue(l.Person.Id, out var paidOn) ? $", väljamakse kuupäev {paidOn:dd.MM.yyyy}" : "").</li>
+                        }
+                        @foreach (var m in report.MinimumSocialTax)
+                        {
+                            <li><b>Väljamaksed</b> → lisa: @m.Person.Name, väljamakse liik 10, väljamakse 0 €; sotsiaalmaks kuumääralt (suurendus koodil 1090: @M(m.Base) €) = <b>@M(m.SocialTax) €</b>.</li>
                         }
                         @if (report.Benefits.Count > 0)
                         {
