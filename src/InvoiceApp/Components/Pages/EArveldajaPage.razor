@@ -28,7 +28,7 @@ else
     }
     else
     {
-        <p class="lede">Ühendatud: @(demo ? "demokeskkond" : "päris e-arveldaja") (@connectedAs). Saadetakse ainult kinnitatud arved ja pangaread – iga asi üks kord.</p>
+        <p class="lede">Ühendatud: @connectedAs@(demo ? " (demokeskkond)" : ""). Saadetakse ainult kinnitatud arved ja pangaread – iga asi üks kord.</p>
         @if (message is not null)
         {
             <p class="notice @(ok ? "good" : "bad")">@message</p>

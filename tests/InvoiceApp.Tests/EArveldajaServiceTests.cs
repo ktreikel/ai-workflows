@@ -14,6 +14,8 @@ sealed class FakeEArveldaja : HttpMessageHandler
 {
     public List<(string Method, string Path, JsonNode? Body)> Calls { get; } = [];
     public bool RejectRegister { get; set; }
+    /// <summary>Selle hosti päringutele vastatakse 401 (võti tehtud teises keskkonnas).</summary>
+    public string? UnauthorizedHost { get; set; }
     int _next = 100;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -22,6 +24,8 @@ sealed class FakeEArveldaja : HttpMessageHandler
         var body = request.Content is null ? null : JsonNode.Parse(await request.Content.ReadAsStringAsync(ct));
         var path = request.RequestUri!.AbsolutePath.Replace("/v1/", "");
         Calls.Add((request.Method.Method, path, body));
+        if (request.RequestUri.Host == UnauthorizedHost)
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}") };
 
         string json = (request.Method.Method, path) switch
         {
@@ -69,9 +73,34 @@ public class EArveldajaServiceTests
         using var _h = host;
         await using var db = host.Db.CreateDbContext();
         var org = await db.Organizations.FirstAsync(o => o.Id == Bilderman.Id);
-        Assert.Equal("demo", org.EArveldajaConnectedAs);
+        Assert.Equal("demo, EE102345678", org.EArveldajaConnectedAs);
         Assert.DoesNotContain("pass", org.EArveldajaKeyProtected);
         Assert.Contains(fake.Calls, c => c.Path == "vat_info");
+    }
+
+    [Fact]
+    public async Task Key_from_the_other_environment_is_found_with_one_retry()
+    {
+        using var host = new TestHost();
+        var fake = new FakeEArveldaja { UnauthorizedHost = "demo-rmp-api.rik.ee" };
+        var service = new EArveldajaService(host.Db, new EphemeralDataProtectionProvider(), new FakeEArveldaja.Factory(fake), host.Files, TimeProvider.System);
+
+        var who = await service.ConnectAsync(Bilderman.Id, Key, demo: true);     // kasutaja jättis demo linnukese peale
+
+        Assert.StartsWith("päris", who);
+        Assert.Equal(2, fake.Calls.Count);
+        await using var db = host.Db.CreateDbContext();
+        Assert.False((await db.Organizations.FirstAsync(o => o.Id == Bilderman.Id)).EArveldajaDemo);
+
+        var both = new EArveldajaService(host.Db, new EphemeralDataProtectionProvider(), new FakeEArveldaja.Factory(new AlwaysUnauthorized()), host.Files, TimeProvider.System);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => both.ConnectAsync(Bilderman.Id, Key, demo: false));
+        Assert.Contains("ei demo- ega päris", ex.Message);
+    }
+
+    sealed class AlwaysUnauthorized : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}") });
     }
 
     [Fact]

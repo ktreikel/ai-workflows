@@ -42,22 +42,41 @@ public sealed class EArveldajaService(
 
     // ── Ühendus ───────────────────────────────────────────────────────────────
 
-    /// <summary>Salvesta võti ja kontrolli kohe, et see töötab. Vale võtit ei salvestata.</summary>
+    /// <summary>Salvesta võti ja kontrolli kohe, et see töötab. Vale võtit ei salvestata. Tagastab, kellega ühendati.</summary>
     public async Task<string> ConnectAsync(Guid organizationId, EArveldajaKey key, bool demo, CancellationToken ct = default)
     {
         if (!key.IsComplete)
             throw new InvalidOperationException("Sisesta kõik kolm: API võtme id, avalik võti ja parool.");
         key = new EArveldajaKey(key.KeyId.Trim(), key.PublicKey.Trim(), key.Password.Trim());
-        var client = new EArveldajaClient(http.CreateClient(HttpClientName), key, demo, clock);
-
         EVatInfo info;
-        try { info = await client.GetVatInfoAsync(ct); }
+        try
+        {
+            info = await new EArveldajaClient(http.CreateClient(HttpClientName), key, demo, clock).GetVatInfoAsync(ct);
+        }
+        catch (EArveldajaException first) when (first.Unauthorized)
+        {
+            // Kõige sagedasem põhjus: võti on tehtud teises keskkonnas. Proovime ühe korra teist –
+            // nii ei pea inimene teadma, kas ta oli demos või päris e-arveldajas.
+            try
+            {
+                info = await new EArveldajaClient(http.CreateClient(HttpClientName), key, !demo, clock).GetVatInfoAsync(ct);
+                demo = !demo;
+            }
+            catch (EArveldajaException second) when (second.Unauthorized)
+            {
+                throw new InvalidOperationException("Ühendus ei õnnestunud: ei demo- ega päris-e-arveldaja tunne seda võtit ära (401). Kontrolli, et ID, avalik võti ja parool on õigetes lahtrites ja täielikult kopeeritud (avalik võti on pikk ja lõpeb tavaliselt „=“-ga) ning et arvuti kell on õige. Oota enne uut katset 5 minutit.", second);
+            }
+            catch (Exception ex) when (ex is EArveldajaException or HttpRequestException or TaskCanceledException)
+            {
+                throw new InvalidOperationException($"Ühendus ei õnnestunud: {first.Message}", first);
+            }
+        }
         catch (Exception ex) when (ex is EArveldajaException or HttpRequestException or TaskCanceledException)
         {
             throw new InvalidOperationException($"Ühendus ei õnnestunud: {ex.Message}", ex);
         }
 
-        var who = demo ? "demo" : info.VatNumber is { Length: > 0 } v ? v : "ilma KMKR-ita";
+        var who = (demo ? "demo" : "päris") + (info.VatNumber is { Length: > 0 } v ? $", {v}" : "");
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var org = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
         org.EArveldajaKeyProtected = _protector.Protect(JsonSerializer.Serialize(key));

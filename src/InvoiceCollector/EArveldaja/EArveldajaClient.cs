@@ -14,9 +14,11 @@ public sealed record EArveldajaKey(string KeyId, string PublicKey, string Passwo
     public bool IsComplete => !string.IsNullOrWhiteSpace(KeyId) && !string.IsNullOrWhiteSpace(PublicKey) && !string.IsNullOrWhiteSpace(Password);
 }
 
-public sealed class EArveldajaException(string message, int? code = null) : Exception(message)
+public sealed class EArveldajaException(string message, int? code = null, bool unauthorized = false) : Exception(message)
 {
     public int? Code { get; } = code;
+    /// <summary>401: võti, allkiri, kellaaeg, IP või vale keskkond (demo/päris).</summary>
+    public bool Unauthorized { get; } = unauthorized;
 }
 
 public sealed record EAccount(
@@ -195,7 +197,7 @@ public sealed class EArveldajaClient
         var text = await response.Content.ReadAsStringAsync(ct);
 
         if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-            throw new EArveldajaException("e-arveldaja ei tunne API võtit ära (401). Kontrolli võtme id-d, avalikku võtit, parooli ja arvuti kellaaega. NB: 10 vigast katset 5 minutiga blokeerib ajutiselt.");
+            throw new EArveldajaException($"{(_base == Demo ? "Demo" : "Päris")}-e-arveldaja ei tunne API võtit ära (401). Kontrolli, et võti on tehtud samas keskkonnas (demo-rmp.rik.ee või e-arveldaja.rik.ee), väärtused on õigetes lahtrites ja arvuti kell on õige. NB: 10 vigast katset 5 minutiga blokeerib ajutiselt.", unauthorized: true);
         if (!response.IsSuccessStatusCode)
             throw new EArveldajaException($"e-arveldaja vastas {(int)response.StatusCode}: {Messages(text)}");
 

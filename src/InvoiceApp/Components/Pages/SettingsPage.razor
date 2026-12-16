@@ -115,7 +115,7 @@
         <p class="muted">Raamatupidamine (pearaamat, majandusaasta aruanne, KMD) käib RIK-i e-arveldajas. See rakendus saadab sinna kinnitatud ostuarved koos PDF-iga ja pangaread seotuna arvete või kontodega – sina vaatad üle ja kinnitad.</p>
         @if (org?.EArveldajaConnectedAs is { } who)
         {
-            <p class="notice good">Ühendatud: @(org.EArveldajaDemo ? "demokeskkond" : "päris e-arveldaja") (@who).
+            <p class="notice good">Ühendatud: @who@(org.EArveldajaDemo ? " (demokeskkond – päris raamatupidamist ei muuda)" : "").
                 <button type="button" class="link" @onclick="DisconnectEArveldajaAsync">Katkesta ühendus</button></p>
         }
         <ol class="steps small">
@@ -129,7 +129,7 @@
                 <label>Avalik võti <input @bind="eaPublic" autocomplete="off" spellcheck="false" /></label>
                 <label>Parool <input type="password" @bind="eaPassword" autocomplete="new-password" /></label>
             </div>
-            <label class="check"><input type="checkbox" @bind="eaDemo" /> Demokeskkond (proovimiseks – päris raamatupidamist ei muuda)</label>
+            <label class="check"><input type="checkbox" @bind="eaDemo" /> Demokeskkond (proovimiseks – päris raamatupidamist ei muuda). Kui võti on tehtud teises keskkonnas, leiab programm selle ise.</label>
             <div class="actions"><button type="submit" class="btn primary" disabled="@eaBusy">@(eaBusy ? "Kontrollin…" : "Salvesta ja kontrolli")</button></div>
         </form>
         <p class="aside">Võti hoitakse krüpteeritult ainult sinu arvutis. Kümme vigast katset viie minutiga blokeerib e-arveldajas ajutiselt sinu IP-aadressi.</p>
