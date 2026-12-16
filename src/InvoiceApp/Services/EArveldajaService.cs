@@ -204,8 +204,9 @@ public sealed class EArveldajaService(
     public async Task<SendResult> SendPurchasesAsync(Guid organizationId, Period period, CancellationToken ct = default)
     {
         var client = await GetClientAsync(organizationId, ct) ?? throw new InvalidOperationException("e-arveldaja pole ühendatud.");
+        // KM käsitlus e-arveldaja ettevõtte järgi – see on raamatupidamine (demofirmal KMKR-i pole).
+        var vatRegistered = (await client.GetVatInfoAsync(ct)).VatNumber is { Length: > 0 };
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var org = await db.Organizations.AsNoTracking().FirstAsync(o => o.Id == organizationId, ct);
         var docs = await db.Documents
             .Where(d => d.OrganizationId == organizationId && d.Status == DocumentStatus.Confirmed && d.Direction == InvoiceDirection.Purchase
                         && d.EArveldajaId == null && d.AccountingDate >= period.From && d.AccountingDate <= period.ToInclusive)
@@ -238,7 +239,7 @@ public sealed class EArveldajaService(
                     doc.Data.Currency ?? "EUR", doc.EurRate,
                     doc.Data.NetAmount ?? 0, doc.Data.VatAmount ?? 0, doc.Data.TotalAmount ?? 0,
                     doc.Vat().Treatment, new CostAccount(cost.PurchaseArticleId, cost.AccountId, cost.ReverseChargeGoods),
-                    CompanyVatRegistered: !string.IsNullOrEmpty(org.VatNumber),
+                    CompanyVatRegistered: vatRegistered,
                     Title: $"{doc.Data.SupplierName} arve {doc.Data.InvoiceNumber}");
                 var (invoice, refusal) = PurchaseInvoiceMapper.Map(booking);
                 if (invoice is null)
