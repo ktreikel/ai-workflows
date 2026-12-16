@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/AiWorkflows.Core/AiWorkflows.Core.csproj" />
+    <Project Path="src/Arved.Core/Arved.Core.csproj" />
     <Project Path="src/InvoiceCollector/InvoiceCollector.csproj" />
     <Project Path="src/InvoiceCollector.Cli/InvoiceCollector.Cli.csproj" />
     <Project Path="src/InvoiceApp/InvoiceApp.csproj" />

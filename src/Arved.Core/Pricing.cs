@@ -1,4 +1,4 @@
-namespace AiWorkflows;
+namespace Arved.Core;
 
 /// <summary>
 /// Hinnangulise kulu arvutamine tokenitest.

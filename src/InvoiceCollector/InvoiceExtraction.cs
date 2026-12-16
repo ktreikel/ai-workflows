@@ -6,7 +6,7 @@ namespace InvoiceCollector;
 // ─────────────────────────────────────────────────────────────────────────────
 // Skeem, mille mudel täidab iga PDF-i kohta.
 //
-// Põhimõte (1. etapi õppetund): MUDEL TUVASTAB FAKTE, KOOD OTSUSTAB.
+// Põhimõte: MUDEL TUVASTAB FAKTE, KOOD OTSUSTAB.
 // Mudel ei otsusta, kas arve on „meie oma“ või „õige kuu oma“ – ta ainult loeb
 // dokumendist, mis seal kirjas on. Otsuse teeb InvoiceFilter.cs deterministlikult.
 // Sama käibemaksuga: mudel loeb riigi, KM summa ja pöördmaksustamise märke,

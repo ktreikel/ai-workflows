@@ -75,7 +75,7 @@ public sealed class InvoiceCollectorService(IMailSource mail, IInvoiceExtractor 
     {
         using var gate = new SemaphoreSlim(options.MaxParallel);
 
-        // Esimene üksi – soojendab prompti vahemälu (vt 1. etapp, prompt caching).
+        // Esimene üksi – soojendab prompti vahemälu (prompt caching).
         var first = attachments.Count > 0 ? await ProcessOne(attachments[0]) : null;
         var rest = await Task.WhenAll(attachments.Skip(1).Select(ProcessOne));
         if (first is null)

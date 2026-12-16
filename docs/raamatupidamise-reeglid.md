@@ -1,4 +1,4 @@
-# 7. Raamatupidamise reeglid: mida programm teeb ja miks
+# Raamatupidamise reeglid: mida programm teeb ja miks
 
 Seis: 16.12.2026. Kirjutatud raamatupidajale ülevaatamiseks; iga reegel on koodis ja testitud.
 

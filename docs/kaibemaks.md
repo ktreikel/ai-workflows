@@ -1,4 +1,4 @@
-# Etapp 3 – Käibemaksu tehinguread raamatupidajale
+# Käibemaksu tehinguread raamatupidajale
 
 **Eesmärk:** raamatupidaja saab iga kuu lisaks arvetele ka **iga ostuarve käibemaksu käsitluse**:
 kas see on Eesti sisendkäibemaks, pöördmaksustamine EL-ist või väljastpoolt EL-i,
@@ -51,7 +51,7 @@ märge. Kas pöördmaksustamine kehtib, otsustab kood. Mudelilt otsustamist ei k
 2. reegli muutus (nt uus KM määr) on üks koodirida, mitte prompti ümberkirjutamine ja uus eval,
 3. raamatupidaja näeb CSV-s iga rea **selgitust**: miks just see käsitlus.
 
-### Õppetund: „400 Schema is too complex“
+### Märkus: „400 Schema is too complex“
 
 Esimene versioon lisas skeemi 4 uut välja. Selle järel kukkusid **kõik** päringud veaga
 `400 Schema is too complex`. Struktureeritud väljundi skeem kompileeritakse API poolel grammatikaks,
@@ -109,7 +109,7 @@ importfaili oma tarkvara jaoks (Merit, SimplBooks …). See oleks hea järgmine 
 
 ## 4. Käivitamine
 
-Samad käsud nagu 2. etapis. Uus info tuleb väljundisse ja kirja ise:
+Samad käsud nagu arvete kogumisel (vt [arved-postist.md](arved-postist.md)). Uus info tuleb väljundisse ja kirja ise:
 
 ```powershell
 dotnet run --project src/InvoiceCollector.Cli -- extract evals/invoices/arve-el-poordmaks.pdf
@@ -119,25 +119,3 @@ dotnet run --project src/InvoiceCollector.Cli -- collect --dry-run
 
 Evalis on uued väljad: `supplierCountry` ja `vatTreatment`. `vatTreatment` kontrollib **mudelit ja koodi koos**.
 Kui see kukub, vaata kõigepealt, kumb eksis: kas mudel luges fakti valesti või on reegel vale.
-
-## 5. Harjutused
-
-### 🧩 3.1 Sõiduauto 50%
-Sõiduautoga seotud kuludelt (kütus, remont, liising) arvatakse sisendkäibemaksust üldjuhul maha 50%.
-1. Lisa `InvoiceExtraction`-isse fakt, mida mudel saab arvelt lugeda. Näiteks `bool VehicleRelated`
-   (kirjelduses: kütus, autoremont, rehvid, liising). Tee see **kohustuslikuks** (mitte `bool?`), siis ei kasva
-   valikuliste väljade arv (vt `SchemaBudgetTests`).
-2. Lisa reegel `VatClassifier.Classify`-sse (koht on märgitud): sisendkäibemaks × 0,5 ja selgitus.
-3. Lisa test `VatClassifierTests`-i.
-4. Lisa `tools/make_eval_invoices.py`-sse tanklaarve ja `expected.json`-isse oodatud käsitlus.
-
-Mõtle: miks on parem lasta mudelil lugeda „kas see on autokulu“, aga 50% arvutada koodis?
-
-### 🧩 3.2 Valuutakurss
-USD-arve vajab euro summat. Kasuta Euroopa Keskpanga päevakurssi arve kuupäeval.
-Lisa `IExchangeRates` liides ja teosta see (EKP avaldab kursid avalikult XML-ina).
-Testides kasuta võlts-kursse, mitte võrku. Kuhu see sobib: kas `VatClassifier`-isse või eraldi sammuks?
-
-### 🧩 3.3 Müügiarved
-KMD teine pool. Kust tulevad sinu müügiarved? Gmaili saadetud kirjadest (`in:sent`) või arveldustarkvara API-st?
-Joonista enne koodi kirjutamist töövoog paberile.

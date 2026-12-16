@@ -1,4 +1,4 @@
-namespace AiWorkflows;
+namespace Arved.Core;
 
 /// <param name="InputTokens">Tavahinnaga sisendtokenid (vahemälust mitte loetud osa).</param>
 /// <param name="CacheWriteTokens">Vahemällu kirjutatud tokenid – veidi kallimad kui tavaline sisend.</param>

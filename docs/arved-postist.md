@@ -1,4 +1,4 @@
-# Etapp 2 – Arved Gmailist raamatupidajale
+# Arved postist raamatupidajale (Gmail)
 
 **Eesmärk:** eelmise kuu ostuarved kogutakse Gmailist automaatselt kokku ja raamatupidajale
 koostatakse kiri koos arvete ja kokkuvõttega. **Mustandina**: saadad selle ise.
@@ -10,18 +10,18 @@ Gmail ──► PDF-manused ──► Claude loeb PDF-i ──► InvoiceFilter 
                                                  kuludokument?)
 ```
 
-Selle etapi lõpuks oskad:
+Põhimõtted:
 
-- lugeda PDF-e Claude'iga (tekst + pilt, ka skännid),
-- **lahutada tuvastamise ja otsustamise**: mudel loeb fakte, kood teeb ärireeglite järgi otsuse,
-- kasutada Gmail API-t minimaalsete õigustega (OAuth),
-- hoida inimest otsuse juures (mustand, mitte saatmine; „vajab ülevaatust“ nimekiri).
+- PDF-e loeb Claude (tekst + pilt, ka skännid);
+- **tuvastamine ja otsustamine on lahus**: mudel loeb fakte, kood teeb ärireeglite järgi otsuse;
+- Gmail API minimaalsete õigustega (OAuth);
+- inimene jääb otsuse juurde (mustand, mitte saatmine; „vajab ülevaatust“ nimekiri).
 
 ---
 
 ## 1. Miks mudel ei otsusta, kas arve on „meie oma“
 
-1. etapis nägid, et mudel on piirjuhtumites ebajärjekindel. Siin oleks viga kallis:
+Keelemudel on piirjuhtumites ebajärjekindel. Siin oleks viga kallis:
 eraisiku arve raamatupidajale või meie arve kaduma.
 
 Seepärast:
@@ -120,33 +120,3 @@ Väljund näitab kolme nimekirja koos **põhjusega**: lisatud, vajab sinu otsust
 Vaata esimestel kuudel ka välja jäetud nimekiri üle. Nii saad teada, kas filter on liiga range.
 
 ---
-
-## 7. Harjutused
-
-### 🧩 2.1 Prompt
-`InvoicePrompt.cs`. Jooksuta `eval --repeat 3` ja paranda, kus väljad tulevad valed.
-Kas mudel tunneb kreeditarve ära? Kas „November 3, 2026“ muutub kujule `2026-11-03`? Kas meeldetuletus jääb meeldetuletuseks?
-
-### 🧩 2.2 Päris arved
-Laadi oma postkastist alla 3 erinevat päris arvet (näiteks telefon, majutus, mõni SaaS) ja käivita `extract`.
-Mida mudel loeb valesti? Kas registrikood on alati olemas?
-
-### 🧩 2.3 Ärireegel koodis
-`InvoiceFilter.cs` → `HARJUTUS 2.3`. Lisa vähemalt üks reegel ja **test** `InvoiceFilterTests.cs`-i. Näiteks:
-- `NetAmount + VatAmount ≠ TotalAmount` (± 0,02) → Review (mudel luges summa valesti),
-- summa üle 1000 € → Review.
-
-Miks on see reegel koodis parem kui promptis?
-
-### 🧩 2.4 Raskem eval
-`tools/make_eval_invoices.py` genereerib näidisdokumendid. Lisa sinna:
-- skännitud arve (PDF, mis on ainult pilt, ilma tekstikihita),
-- arve, kus ostja ja müüja on vales kohas (müüja paremal),
-- kaheleheküljeline arve, kus kogusumma on teisel lehel.
-
-Lisa nende oodatud väärtused `evals/invoices/expected.json` faili.
-
-### 🧩 2.5 Esimene päris kuu
-1. `collect --dry-run` → ava `out/arved-YYYY-MM.eml` ja kontrolli.
-2. `collect` → Gmail → Mustandid → kontrolli → **Saada**.
-3. Pane kirja, mitu arvet oli „vajab otsust“ nimekirjas ja miks. See on sinu järgmise parenduse nimekiri.

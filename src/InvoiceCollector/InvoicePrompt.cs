@@ -3,10 +3,8 @@ namespace InvoiceCollector;
 public static class InvoicePrompt
 {
     // ─────────────────────────────────────────────────────────────────────────
-    // 🧩 HARJUTUS 2.1 (docs/02): see prompt töötab, aga on lühike.
-    // Jooksuta:  dotnet run --project src/InvoiceCollector.Cli -- eval --repeat 3
-    // ja paranda, kus väljad tulevad valed. Kasuta 1. etapi võtteid:
-    // kontekst, „mis EI kuulu“, piirjuhtumid, turvalisus.
+    // Prompti muutmise järel jooksuta eval:
+    //   dotnet run --project src/InvoiceCollector.Cli -- eval --repeat 3
     //
     // NB! Prompt EI ütle, kes „meie“ oleme. Mudel loeb ostja andmed,
     // kood (InvoiceFilter) otsustab, kas ostja on Bilderman grupp OÜ.

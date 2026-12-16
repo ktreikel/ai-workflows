@@ -13,7 +13,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <Using Include="AiWorkflows" />
+    <Using Include="Arved.Core" />
   </ItemGroup>
 
   <ItemGroup>
