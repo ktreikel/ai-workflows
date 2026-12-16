@@ -386,12 +386,16 @@ public sealed class EArveldajaService(
             var number = DemoSample.Number(now);
             var vat = vatRegistered ? Math.Round(DemoSample.Net * 0.24m, 2) : 0m;
 
+            // Demofirmas on tavaliselt näidistarnijad olemas – kasutame neid. Kui pole, loome väljamõeldud
+            // tarnija; e-arveldaja nõuab Eesti ettevõttele registrikoodi (kontrollnumbriga).
             var suppliers = await client.GetClientsAsync(ct);
-            var supplierId = suppliers.FirstOrDefault(c => c.IsDeleted != true && c.Name == DemoSample.Supplier)?.Id
-                             ?? await client.CreateSupplierAsync(DemoSample.Supplier, null, "EST", null, ct);
+            var existing = suppliers.FirstOrDefault(c => c.IsDeleted != true && c.Name == DemoSample.Supplier)
+                           ?? suppliers.FirstOrDefault(c => c is { IsDeleted: not true, IsSupplier: true, Code.Length: > 0, Name.Length: > 0 });
+            var supplierName = existing?.Name ?? DemoSample.Supplier;
+            var supplierId = existing?.Id ?? await client.CreateSupplierAsync(DemoSample.Supplier, DemoSample.RegCode, "EST", null, ct);
 
             var (invoice, refusal) = PurchaseInvoiceMapper.Map(new PurchaseBooking(
-                supplierId, DemoSample.Supplier, number, today, today, "EUR", null,
+                supplierId, supplierName, number, today, today, "EUR", null,
                 DemoSample.Net, vat, DemoSample.Net + vat,
                 vatRegistered ? VatTreatment.DomesticInputVat : VatTreatment.NoVat,
                 new CostAccount(article.Id, article.AccountsId!.Value), vatRegistered, "Testteenus"));
@@ -399,7 +403,7 @@ public sealed class EArveldajaService(
                 throw new InvalidOperationException(refusal);
 
             var invoiceId = await client.CreatePurchaseInvoiceAsync(invoice, ct);
-            await client.UploadPurchaseInvoiceFileAsync(invoiceId, $"{number}.pdf", DemoSample.Pdf(number, today, DemoSample.Net, vat), ct);
+            await client.UploadPurchaseInvoiceFileAsync(invoiceId, $"{number}.pdf", DemoSample.Pdf(supplierName, number, today, DemoSample.Net, vat), ct);
             await client.RegisterPurchaseInvoiceAsync(invoiceId, ct);
 
             var txId = await client.CreateTransactionAsync(new JsonObject
@@ -410,11 +414,11 @@ public sealed class EArveldajaService(
                 ["cl_currencies_id"] = "EUR",
                 ["date"] = today.ToString("yyyy-MM-dd"),
                 ["description"] = $"Näidisarve {number} tasumine",
-                ["bank_account_name"] = DemoSample.Supplier,
+                ["bank_account_name"] = supplierName,
             }, ct);
             await client.RegisterTransactionAsync(txId, [EDistribution.PurchaseInvoice(invoiceId, DemoSample.Net + vat)], ct);
 
-            return $"Näidisarve {number} ({(DemoSample.Net + vat).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("et-EE"))} €) on demos ostuarvete all kinnitatud, PDF juures, ja tasumine on sellega seotud (ostuarve nr {invoiceId}, tehing nr {txId}).";
+            return $"Näidisarve {number} tarnijalt {supplierName} ({(DemoSample.Net + vat).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("et-EE"))} €) on demos ostuarvete all kinnitatud, PDF juures, ja tasumine on sellega seotud (ostuarve nr {invoiceId}, tehing nr {txId}).";
         }
         catch (Exception ex) when (ex is EArveldajaException or HttpRequestException or TaskCanceledException)
         {

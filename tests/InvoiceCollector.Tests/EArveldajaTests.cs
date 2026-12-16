@@ -144,4 +144,12 @@ public class PurchaseInvoiceMapperTests
         Assert.Equal(("EST", "FIN", "USA"), (PurchaseInvoiceMapper.Country3("EE"), PurchaseInvoiceMapper.Country3("fi"), PurchaseInvoiceMapper.Country3("US")));
         Assert.Null(PurchaseInvoiceMapper.Country3("ZZ"));
     }
+
+    [Fact]
+    public void Demo_supplier_code_has_valid_check_digit()
+    {
+        Assert.True(DemoSample.IsValidRegCode(DemoSample.RegCode));
+        Assert.True(DemoSample.IsValidRegCode("14827364"));            // päris kood, kontrollnumber klapib
+        Assert.False(DemoSample.IsValidRegCode("14827365"));
+    }
 }
