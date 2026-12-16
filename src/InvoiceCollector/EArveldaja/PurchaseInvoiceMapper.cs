@@ -46,6 +46,7 @@ public static class PurchaseInvoiceMapper
             return (null, "Valuutakurss puudub.");
 
         JsonObject item;
+        var chargedVat = 0m;   // arve päise KM: ainult see, mis maha arvatakse (pöördmaks ja kuluks läinud KM = 0)
         if (!b.CompanyVatRegistered)
         {
             // Ettevõte pole KMKR: käibemaks on osa kulust.
@@ -65,6 +66,13 @@ public static class PurchaseInvoiceMapper
                     item["vat_rate_dropdown"] = rate.Value.ToString(CultureInfo.InvariantCulture);
                     item["vat_accounts_id"] = InputVatAccount;
                     item["cl_vat_articles_id"] = 1;
+                    chargedVat = b.Vat;
+                    if (Math.Round(b.Net * rate.Value / 100m, 2) != b.Vat)
+                    {
+                        // Arve KM erineb ümardamise tõttu neto × määr-ist – anna rea KM ja bruto ette, muidu summad ei klapi.
+                        item["vat_amount"] = b.Vat;
+                        item["project_no_vat_gross_price"] = b.Net + b.Vat;
+                    }
                     break;
                 case VatTreatment.NoVat:
                     item = Item(b, net: b.Total);
@@ -85,6 +93,8 @@ public static class PurchaseInvoiceMapper
             }
         }
 
+        var itemNet = (decimal)item["total_net_price"]!;
+        var gross = itemNet + chargedVat;
         var invoice = new JsonObject
         {
             ["clients_id"] = b.ClientId,
@@ -94,11 +104,23 @@ public static class PurchaseInvoiceMapper
             ["journal_date"] = b.JournalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["term_days"] = 0,
             ["cl_currencies_id"] = b.Currency,
+            ["vat_price"] = chargedVat,
+            ["gross_price"] = gross,
             ["notes"] = "Arved-rakendusest",
             ["items"] = new JsonArray(item),
         };
         if (b.Currency != "EUR")
-            invoice["currency_rate"] = b.EurRate;
+        {
+            // Välisvaluuta: summad ka eurodes (EKP kurss: 1 EUR = X valuutat).
+            var rate = b.EurRate!.Value;
+            var baseGross = Math.Round(gross / rate, 2, MidpointRounding.AwayFromZero);
+            var baseNet = Math.Round(itemNet / rate, 2, MidpointRounding.AwayFromZero);
+            invoice["currency_rate"] = rate;
+            invoice["base_net_price"] = baseNet;
+            invoice["base_vat_price"] = baseGross - baseNet;
+            invoice["base_gross_price"] = baseGross;
+            item["base_total_net_price"] = baseNet;
+        }
         return (invoice, null);
     }
 

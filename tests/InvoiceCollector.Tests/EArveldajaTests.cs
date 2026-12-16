@@ -96,8 +96,20 @@ public class PurchaseInvoiceMapperTests
         var item = Item(invoice!);
         Assert.Equal(("24", 1510, 1, 100m, 7, 5000), ((string?)item["vat_rate_dropdown"], (int)item["vat_accounts_id"]!, (int)item["cl_vat_articles_id"]!, (decimal)item["total_net_price"]!, (int)item["cl_purchase_articles_id"]!, (int)item["purchase_accounts_id"]!));
         Assert.Equal(42, (int)invoice!["clients_id"]!);
+        Assert.Equal((24m, 124m), ((decimal)invoice["vat_price"]!, (decimal)invoice["gross_price"]!));   // e-arveldaja võrdleb ridadega
+        Assert.Null(item["vat_amount"]);
         Assert.Equal("2026-11-05", (string?)invoice["journal_date"]);
         Assert.Null(invoice["currency_rate"]);
+    }
+
+    [Fact]
+    public void Rounding_difference_is_given_on_the_row()
+    {
+        // 55,05 × 9% = 4,9545 → 4,95; arvel 4,96 (tarnija ümardas teisiti) – lubatud vahe, rea KM antakse ette.
+        var (invoice, _) = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat, 55.05m, 4.96m, 60.01m));
+        var item = Item(invoice!);
+        Assert.Equal((4.96m, 60.01m), ((decimal)item["vat_amount"]!, (decimal)item["project_no_vat_gross_price"]!));
+        Assert.Equal(60.01m, (decimal)invoice!["gross_price"]!);
     }
 
     [Fact]
@@ -122,6 +134,8 @@ public class PurchaseInvoiceMapperTests
 
         var usd = PurchaseInvoiceMapper.Map(Booking(VatTreatment.NonEuReverseCharge, 20m, 0m, 20m, currency: "USD", rate: 1.08m)).Invoice!;
         Assert.Equal(1.08m, (decimal)usd["currency_rate"]!);
+        Assert.Equal((0m, 20m), ((decimal)usd["vat_price"]!, (decimal)usd["gross_price"]!));          // pöördmaks: päises KM 0
+        Assert.Equal((18.52m, 0m, 18.52m), ((decimal)usd["base_net_price"]!, (decimal)usd["base_vat_price"]!, (decimal)usd["base_gross_price"]!));
     }
 
     [Fact]
@@ -132,6 +146,8 @@ public class PurchaseInvoiceMapperTests
 
         var small = Item(PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat, vatRegistered: false)).Invoice!);
         Assert.Equal(("-", 11, 124m), ((string?)small["vat_rate_dropdown"], (int)small["cl_vat_articles_id"]!, (decimal)small["total_net_price"]!));
+        var smallInvoice = PurchaseInvoiceMapper.Map(Booking(VatTreatment.DomesticInputVat, vatRegistered: false)).Invoice!;
+        Assert.Equal((0m, 124m), ((decimal)smallInvoice["vat_price"]!, (decimal)smallInvoice["gross_price"]!));
         Assert.Null(small["vat_accounts_id"]);
     }
 
