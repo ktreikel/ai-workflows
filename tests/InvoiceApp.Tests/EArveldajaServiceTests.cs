@@ -114,6 +114,8 @@ public class EArveldajaServiceTests
         var message = await service.SendDemoSampleAsync(Bilderman.Id);
 
         Assert.Contains("Näidisarve DEMO-", message);
+        Assert.Contains("Näidis Tarnija OÜ", message);                                  // mitte demofirma suvaline tarnija
+        Assert.Equal("19999992", (string?)fake.Calls.Single(c => c is { Method: "POST", Path: "clients" }).Body!["code"]);
         var writes = fake.Calls.Where(c => c.Method != "GET" && c.Body is not null).Select(c => c.Body!.ToJsonString()).ToList();
         Assert.NotEmpty(writes);
         Assert.All(writes, w =>

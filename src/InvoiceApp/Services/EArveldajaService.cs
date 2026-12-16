@@ -393,11 +393,10 @@ public sealed class EArveldajaService(
             var number = DemoSample.Number(now);
             var vat = vatRegistered ? Math.Round(DemoSample.Net * 0.24m, 2) : 0m;
 
-            // Demofirmas on tavaliselt näidistarnijad olemas – kasutame neid. Kui pole, loome väljamõeldud
-            // tarnija; e-arveldaja nõuab Eesti ettevõttele registrikoodi (kontrollnumbriga).
+            // Alati väljamõeldud tarnija (mitte demofirma suvaline olemasolev, nt Maksu- ja Tolliamet);
+            // e-arveldaja nõuab Eesti ettevõttele registrikoodi (kontrollnumbriga).
             var suppliers = await client.GetClientsAsync(ct);
-            var existing = suppliers.FirstOrDefault(c => c.IsDeleted != true && c.Name == DemoSample.Supplier)
-                           ?? suppliers.FirstOrDefault(c => c is { IsDeleted: not true, IsSupplier: true, Code.Length: > 0, Name.Length: > 0 });
+            var existing = suppliers.FirstOrDefault(c => c.IsDeleted != true && c.Name == DemoSample.Supplier);
             var supplierName = existing?.Name ?? DemoSample.Supplier;
             var supplierId = existing?.Id ?? await client.CreateSupplierAsync(DemoSample.Supplier, DemoSample.RegCode, "EST", null, ct);
 
