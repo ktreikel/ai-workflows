@@ -63,6 +63,10 @@ perioodid ja käibemaksu reeglid on deterministlik ja testitud kood, mitte promp
 10. **Kuu sulgemine:** kuu lehe ülaosas on kontrollnimekiri: väljavõte, selgitatud pangaread, kinnitatud arved, KMD, TSD,
     tasumise summad ja tähtajad. Kui kõik on linnukesega, on kuu valmis.
 
+11. **e-arveldaja:** raamatupidamine (pearaamat, majandusaasta aruanne, KMD) käib RIK-i e-arveldajas. Lisa seadetes
+    e-arveldaja API võti; lehel *e-arveldaja* vali iga tarnija jaoks üks kord kulukonto ja saada kinnitatud
+    ostuarved (koos PDF-iga) ja pangaread. Proovimiseks on demokeskkond.
+
 **Valuuta:** muus valuutas arve summad teisendatakse eurodeks **Euroopa Keskpanga (EKP)** kursiga arve kuupäeval
 (nädalavahetusel ja pühadel viimane avaldatud kurss). Kursid tulevad EKP avalikust andmeportaalist
 `data-api.ecb.europa.eu` ja jäävad andmebaasi alles. Algne summa ja kurss on näha CSV selgituses.
@@ -119,6 +123,7 @@ src/InvoiceCollector/        arvete tuum
   Currency/EcbExchangeRates.cs  EKP euro kursid
   Bank/Camt053Reader.cs      pangaväljavõte (ISO 20022 camt.053)
   Bank/BankMatcher.cs        pangarea sidumine arve või inimesega (reeglid, mitte AI)
+  EArveldaja/                RIK e-arveldaja API (allkiri, ostuarved, pangatehingud)
   Payroll/EstonianTax.cs     palgamaksud, erisoodustus, dividend, km-hüvitis (2026, 2027)
 src/InvoiceCollector.Cli/    käsurida: extract, eval, collect
 src/InvoiceApp/              rakendus (Blazor Server + SQLite), allalaaditav Arved.exe
