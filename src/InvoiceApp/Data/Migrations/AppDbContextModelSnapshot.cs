@@ -143,6 +143,10 @@ namespace InvoiceApp.Data.Migrations
                     b.Property<int?>("EArveldajaId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Flag")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ForPeriod")
                         .HasMaxLength(7)
                         .HasColumnType("TEXT");
@@ -167,6 +171,10 @@ namespace InvoiceApp.Data.Migrations
 
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SuggestedBy")
+                        .HasMaxLength(10)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -326,6 +334,9 @@ namespace InvoiceApp.Data.Migrations
                     b.Property<string>("AnthropicApiKeyProtected")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("AutoAiBank")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
